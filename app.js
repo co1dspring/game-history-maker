@@ -1070,8 +1070,10 @@ async function saveBlob(blob, fname) {
   return 'download';
 }
 
-function isWeChat() {
-  return /MicroMessenger/i.test(navigator.userAgent || '');
+function isBlockedDlBrowser() {
+  const ua = navigator.userAgent || '';
+  /* 微信 / QQ 内置浏览器会拦截 <a download> 并弹出“在浏览器打开”提示 */
+  return /MicroMessenger/i.test(ua) || /(^|[\s;])QQ\//i.test(ua);
 }
 function closeWxModal() {
   const m = $('#wxModal');
@@ -1153,8 +1155,8 @@ async function exportPNG() {
       }
     }
 
-    /* 微信内置浏览器会拦截 <a download> 并弹出“在浏览器打开”提示，改成长按图片保存 */
-    if (isWeChat()) {
+    /* 微信 / QQ 内置浏览器会拦截 <a download>，改成长按图片保存 */
+    if (isBlockedDlBrowser()) {
       const dataUrl = c.toDataURL('image/png');
       const img = $('#wxImg');
       if (img) img.src = dataUrl;
