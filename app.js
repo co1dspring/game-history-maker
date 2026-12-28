@@ -427,8 +427,59 @@ function openTileMenu(tileEl) {
     const other = side === 'left' ? 'right' : 'left';
     mk(other === 'left' ? '← 移到左栏' : '移到右栏 →', () => moveSide(row, side, oi));
   }
+  mk('移到其他行…', () => openMoveMenu(item, row, side, oi, tileEl));
   mk('删除', () => removeItem(row, side, oi), 'danger');
-  placeMenu(tileEl, 140, 140);
+  placeMenu(tileEl, 140, 170);
+}
+
+/* 画布图标 → 选择目标行的菜单（触屏无拖拽时的移动方案） */
+function openMoveMenu(item, fromRow, fromSide, fromOi, anchorEl) {
+  const menu = $('#tileMenu');
+  menu.innerHTML = '';
+  let pickSide = fromSide;
+  const ttl = mkDiv('mtitle');
+  ttl.textContent = '移动「' + (item.name || '未命名') + '」到…';
+  menu.appendChild(ttl);
+  const drawBody = () => {
+    [...menu.querySelectorAll('.mi, .mtabs')].forEach(n => n.remove());
+    if (state.dual) {
+      const tabs = mkDiv('mtabs');
+      [['left', state.headers[0] || '左栏'], ['right', state.headers[1] || '右栏']].forEach(([sd, label]) => {
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = pickSide === sd ? 'on' : '';
+        tb.textContent = label;
+        tb.addEventListener('click', ev => { ev.stopPropagation(); pickSide = sd; drawBody(); });
+        tabs.appendChild(tb);
+      });
+      menu.appendChild(tabs);
+    }
+    state.rows.forEach((r, i) => {
+      const blocked = yearBlocked(item, i);
+      const isCur = (i === fromRow && pickSide === fromSide);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mi';
+      b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · 最早 ${blocked.y} 年上线，不可选` : (isCur ? ' · 当前' : ''));
+      if (blocked || isCur) b.disabled = true;
+      b.addEventListener('click', ev => {
+        ev.stopPropagation();
+        hideTileMenu();
+        moveItemToRow(fromRow, fromSide, fromOi, i, state.dual ? pickSide : 'left');
+      });
+      menu.appendChild(b);
+    });
+  };
+  drawBody();
+  placeMenu(anchorEl, 170, 260);
+}
+
+function moveItemToRow(fromRow, fromSide, fromOi, toRow, toSide) {
+  if (fromRow === toRow && fromSide === toSide) return;
+  const item = state.rows[fromRow][fromSide].splice(fromOi, 1)[0];
+  state.rows[toRow][toSide].push(item);
+  afterMutation();
+  toast(`已移到 ${state.rows[toRow].label || '该行'}${state.dual ? (toSide === 'left' ? ' · 左栏' : ' · 右栏') : ''}`);
 }
 
 /* 游戏池图标点击 → 选择年份的菜单 */
@@ -691,6 +742,32 @@ function rrPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+/* 保存文件：桌面 Chromium 支持“另存为”自选路径；否则回退为浏览器默认下载 */
+async function saveBlob(blob, fname) {
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: fname,
+        types: [{ description: 'PNG 图片', accept: { 'image/png': ['.png'] } }],
+      });
+      const w = await handle.createWritable();
+      await w.write(blob);
+      await w.close();
+      return 'picker';
+    } catch (err) {
+      if (err && err.name === 'AbortError') return 'cancel';
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return 'download';
+}
+
 async function exportPNG() {
   const btn = $('#btnExport');
   btn.disabled = true;
@@ -756,15 +833,11 @@ async function exportPNG() {
 
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     if (!blob) throw new Error('生成图片失败');
-    const a = document.createElement('a');
     const fname = ((state.title || '个人游戏史').replace(/[\\/:*?"<>|]/g, '').trim() || '个人游戏史') + '.png';
-    a.href = URL.createObjectURL(blob);
-    a.download = fname;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast('已导出 PNG');
+    const how = await saveBlob(blob, fname);
+    if (how === 'picker') toast('已保存 PNG');
+    else if (how === 'cancel') toast('已取消导出');
+    else toast('已导出 PNG（保存在浏览器默认下载目录）');
   } catch (err) {
     console.error(err);
     toast('导出失败：' + (err && err.message ? err.message : err));
