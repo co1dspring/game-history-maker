@@ -109,6 +109,22 @@ function fitText(text, font, maxW) {
   while (t.length > 1 && _mctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
   return t + '…';
 }
+/* 标题自适应：保持单行；超宽时按比例缩小字号，左右各留 MARGIN 边距，并始终水平居中 */
+function fitTitle(text, W) {
+  const txt = text || '';
+  const maxW = Math.max(120, W - MARGIN * 2);
+  let size = TITLE_SIZE;
+  let tw = measure(txt, `700 ${size}px ${FONT_STACK}`);
+  if (tw > maxW && tw > 0) {
+    size = Math.max(16, Math.floor(TITLE_SIZE * maxW / tw));
+    tw = measure(txt, `700 ${size}px ${FONT_STACK}`);
+    while (tw > maxW && size > 14) {
+      size -= 1;
+      tw = measure(txt, `700 ${size}px ${FONT_STACK}`);
+    }
+  }
+  return { size, tw, x: Math.round((W - tw) / 2), k: size / TITLE_SIZE };
+}
 
 let toastTimer = null;
 function toast(msg) {
@@ -211,8 +227,8 @@ function computeLayout(st) {
   const H = rowsTop + rowsH + MARGIN;
 
   const ops = [];
-  const tw = measure(st.title || '', FONT_TITLE);
-  ops.push({ type: 'title', text: st.title || '', x: Math.round((W - tw) / 2), y: TOP });
+  const tfit = fitTitle(st.title || '', W);
+  ops.push({ type: 'title', text: st.title || '', x: tfit.x, y: TOP, fontSize: tfit.size, k: tfit.k });
 
   if (dual) {
     ops.push({ type: 'head', cls: 'l', text: st.headers[0] || '', x: xL, y: TOP + titleH, color: '#111' });
@@ -266,13 +282,26 @@ function renderPreview() {
 
   for (const op of L.ops) {
     if (op.type === 'title') {
-      const d = mkDiv('p-title', { left: op.x + 'px', top: op.y + 'px', fontSize: TITLE_SIZE + 'px' });
+      const fs0 = op.fontSize || TITLE_SIZE;
+      const k0 = op.k || 1;
+      const d = mkDiv('p-title', { left: op.x + 'px', top: op.y + 'px', fontSize: fs0 + 'px' });
+      d.style.textShadow = `${Math.max(2, Math.round(4 * k0))}px ${Math.max(2, Math.round(5 * k0))}px 0 #cbcbcb`;
+      d.style.webkitTextStroke = `${Math.max(1, Math.round(2 * k0))}px #111`;
       d.textContent = op.text;
       d.contentEditable = 'true';
       d.spellcheck = false;
-      d.title = '点一下可以直接修改标题';
+      d.title = '点一下可以直接修改标题（会自动按长度缩放字号并保持居中）';
+      const applyTitleFit = () => {
+        if (!layoutState) return;
+        const tf = fitTitle(state.title, layoutState.W);
+        d.style.fontSize = tf.size + 'px';
+        d.style.left = tf.x + 'px';
+        d.style.textShadow = `${Math.max(2, Math.round(4 * tf.k))}px ${Math.max(2, Math.round(5 * tf.k))}px 0 #cbcbcb`;
+        d.style.webkitTextStroke = `${Math.max(1, Math.round(2 * tf.k))}px #111`;
+      };
       d.addEventListener('input', () => {
         state.title = d.textContent.replace(/[\r\n]+/g, ' ').slice(0, 30);
+        applyTitleFit();
         const inp = $('#inpTitle');
         if (inp && inp.value !== state.title) inp.value = state.title;
         saveDebounced();
@@ -1006,14 +1035,18 @@ async function exportPNG() {
 
     for (const op of L.ops) {
       if (op.type === 'title') {
-        ctx.font = FONT_TITLE;
+        const fs = op.fontSize || TITLE_SIZE;
+        const k = op.k || 1;
+        const dx = Math.max(2, Math.round(4 * k));
+        const dy = Math.max(2, Math.round(5 * k));
+        ctx.font = `700 ${fs}px ${FONT_STACK}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.lineJoin = 'round';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = Math.max(2, 4 * k);
         ctx.strokeStyle = '#cbcbcb'; ctx.fillStyle = '#cbcbcb';
-        ctx.strokeText(op.text, op.x + 4, op.y + 5);
-        ctx.fillText(op.text, op.x + 4, op.y + 5);
+        ctx.strokeText(op.text, op.x + dx, op.y + dy);
+        ctx.fillText(op.text, op.x + dx, op.y + dy);
         ctx.strokeStyle = '#111'; ctx.fillStyle = '#111';
         ctx.strokeText(op.text, op.x, op.y);
         ctx.fillText(op.text, op.x, op.y);
