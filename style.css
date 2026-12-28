@@ -951,3 +951,16 @@ body.touch-dragging { overflow: hidden; }
   .custom-open { padding: 5px 9px; }
   .custom-open .co-t { display: none; }
 }
+
+/* ---------- 池顶一行：搜索 / 类别 / ＋自定义 统一高度、垂直居中 ---------- */
+.pool-head { align-items: center; }
+#poolSearch { height: 40px; padding-top: 0; padding-bottom: 0; }
+.pool-cats { height: 40px; align-items: center; }
+.pool-cats button { height: 34px; display: inline-flex; align-items: center; }
+.custom-open { height: 40px; }
+@media (max-width: 940px) {
+  #poolSearch { height: 36px; padding-top: 0; padding-bottom: 0; }
+  .pool-cats { height: 36px; }
+  .pool-cats button { height: 30px; }
+  .custom-open { height: 36px; }
+}
