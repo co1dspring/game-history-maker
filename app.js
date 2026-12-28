@@ -25,7 +25,7 @@ function loadExtraLibrary() {
   if (extraLoaded || extraLoading) return;
   extraLoading = true;
   const s = document.createElement('script');
-  s.src = 'data/games-extra.js?v=20261228e';
+  s.src = 'data/games-extra.js?v=20261228f';
   s.setAttribute('data-extra', '1');
   s.onload = () => {
     extraLoading = false; extraLoaded = true;
@@ -253,9 +253,9 @@ function computeLayout(st) {
 
   const ops = [];
   ops.push({ type: 'title', text: st.title || '', x: tfit.x, y: TOP, fontSize: tfit.size, k: tfit.k });
+  const sfit = fitSub(authorTxt, W);
   if (hasAuthor) {
-    const sfit = fitSub(authorTxt, W);
-    ops.push({ type: 'subtitle', text: authorTxt, x: sfit.x, y: subTop, fontSize: sfit.size });
+    ops.push({ type: 'subtitle', text: authorTxt, x: sfit.x, y: subTop, fontSize: sfit.size, w: sfit.tw });
   }
 
   if (dual) {
@@ -286,7 +286,7 @@ function computeLayout(st) {
 
   return {
     W, H, ops,
-    geom: { xLabel, xL, xR, wL, wR, rowsTop, rowsH, dual, colsL, colsR, titleH, headerH, nameH, N, lineH, rowTops, rowBlocks },
+    geom: { xLabel, xL, xR, wL, wR, rowsTop, rowsH, dual, colsL, colsR, titleH, headerH, nameH, N, lineH, rowTops, rowBlocks, authorRight: sfit.x + sfit.tw, authorTop: subTop, hasAuthor },
     view: rows.map((r, i) => ({ label: r.label, left: viewL[i], right: viewR[i] })),
   };
 }
@@ -435,6 +435,24 @@ function renderRowCtrls(L) {
     more.addEventListener('click', e => { if (window.__suppressClick) return; e.stopPropagation(); openRowMenu(op.row, more); });
     box.appendChild(more);
   }
+  // 填表人右上角的 ✕ / ＋ 开关（不随缩放变小），方便不进设置也能隐藏 / 恢复
+  const g = L.geom;
+  const ac = document.createElement('button');
+  ac.type = 'button';
+  ac.className = 'author-ctrl';
+  ac.textContent = g.hasAuthor ? '✕' : '＋';
+  ac.title = g.hasAuthor ? '隐藏填表人' : '显示填表人';
+  ac.style.left = (Math.round(g.authorRight * scale) + 6) + 'px';
+  ac.style.top = (Math.round(g.authorTop * scale) - 8) + 'px';
+  ac.addEventListener('click', e => {
+    if (window.__suppressClick) return;
+    e.stopPropagation();
+    state.showAuthor = !g.hasAuthor;
+    syncControls();
+    renderPreview();
+    saveDebounced();
+  });
+  box.appendChild(ac);
 }
 
 /* 画布与游戏池的上下比例（可拖动 #splitter 调整） */
@@ -1427,7 +1445,31 @@ function bind() {
     const icon = pendingCustomIcon;
     resetCustomForm();
     addCustomToPool(name, icon);
+    closeCustomModal();
   });
+
+  /* 自定义导入弹窗：把侧栏的自定义表单整体移入弹窗（保留事件），关闭时移回 */
+  let customSecHome = null;
+  function openCustomModal() {
+    const sec = $('#customSec');
+    const body = $('#customModalBody');
+    const modal = $('#customModal');
+    if (!sec || !body || !modal) return;
+    if (!customSecHome) customSecHome = { parent: sec.parentNode, next: sec.nextSibling };
+    body.appendChild(sec);
+    modal.hidden = false;
+    const inp = $('#inpCustomName');
+    if (inp) { try { inp.focus(); } catch (e) { /* ignore */ } }
+  }
+  function closeCustomModal() {
+    const modal = $('#customModal');
+    const sec = $('#customSec');
+    if (modal) modal.hidden = true;
+    if (sec && customSecHome && customSecHome.parent) customSecHome.parent.insertBefore(sec, customSecHome.next);
+  }
+  $('#btnCustomOpen').addEventListener('click', e => { e.stopPropagation(); openCustomModal(); });
+  $('#cmClose').addEventListener('click', closeCustomModal);
+  document.querySelector('#customModal .cm-mask').addEventListener('click', closeCustomModal);
 
   /* 数据 */
   $('#btnSaveCfg').addEventListener('click', () => {

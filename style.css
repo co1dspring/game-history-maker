@@ -797,6 +797,17 @@ body.touch-dragging { overflow: hidden; }
   pointer-events: none; z-index: 4;
 }
 #rowCtrls .row-more { pointer-events: auto; width: 28px; height: 28px; font-size: 16px; }
+/* 填表人右上角 ✕ / ＋ 开关 */
+#rowCtrls .author-ctrl {
+  pointer-events: auto;
+  position: absolute; width: 22px; height: 22px; border-radius: 50%;
+  border: 1px solid var(--site-border); background: var(--site-surface); color: var(--site-muted);
+  font-family: inherit; font-size: 12px; line-height: 1; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .12);
+  transition: calc(140ms * var(--site-motion, 1));
+}
+#rowCtrls .author-ctrl:hover { color: var(--site-accent); border-color: var(--site-accent); }
 #preview .p-label { -webkit-touch-callout: none; }
 /* 长按行拖动时的浮标与插入线 */
 .row-ghost {
@@ -905,4 +916,38 @@ body.touch-dragging { overflow: hidden; }
   width: 100%; margin-top: 8px; height: 38px; padding: 0 12px;
   justify-content: center;
   font-size: calc(13.5px * var(--site-type, 1));
+}
+
+/* ---------- 游戏池类别行右侧「＋自定义」快捷入口 ---------- */
+.custom-open {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px;
+  font-size: calc(12.5px * var(--site-type, 1));
+  color: var(--site-accent);
+  border-color: color-mix(in srgb, var(--site-accent) 40%, var(--site-border));
+}
+.custom-open .co-plus { font-weight: 700; }
+.custom-open:hover { background: color-mix(in srgb, var(--site-accent) 8%, #fff); }
+
+/* ---------- 自定义导入弹窗 ---------- */
+#customModal { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; padding: 14px; }
+#customModal[hidden] { display: none; }
+.cm-mask { position: absolute; inset: 0; background: rgba(15, 23, 42, .66); }
+.cm-card {
+  position: relative; z-index: 1;
+  width: min(92vw, 420px); max-height: 88vh; overflow: auto;
+  background: var(--site-surface);
+  border-radius: calc(var(--site-radius) + 4px);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, .35);
+  padding: 14px;
+}
+.cm-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: calc(15px * var(--site-type, 1)); font-weight: 700; color: var(--site-fg); }
+.cm-head .ghost { padding: 4px 10px; }
+#customModalBody section { border: none; padding: 0; margin: 0; background: transparent; }
+#customModalBody h3 { display: none; }
+
+@media (max-width: 940px) {
+  .custom-open { padding: 5px 9px; }
+  .custom-open .co-t { display: none; }
 }
