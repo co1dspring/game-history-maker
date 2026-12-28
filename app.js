@@ -8,6 +8,7 @@
 const STORE_KEY = 'gameHistoryMaker.v1';
 const ICON = 84, RADIUS = 16, GAP_X = 10, GAP_Y = 16, MARGIN = 56, LABEL_GAP = 26, SECTION_GAP = 64;
 const NAME_H = 26;
+const LINE_GAP = 12;
 const TITLE_SIZE = 118, LABEL_SIZE = 54, HEAD_SIZE = 40, NAME_SIZE = 15;
 const TOP = 46;
 const FONT_STACK = '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", sans-serif';
@@ -29,6 +30,7 @@ const HOT_NAMES = [
   '守望先锋2', 'Apex英雄', '双人成行', '星露谷物语', '文明6', '只狼', '漫威争锋', '猛兽派对', '鹅鸭杀',
   '戴森球计划', '鬼谷八荒'
 ];
+const HOT_SET = new Set(HOT_NAMES);
 
 /* ================= 状态 ================= */
 function defaultState() {
@@ -40,6 +42,8 @@ function defaultState() {
     showNames: false,
     autoAlign: true,
     headers: ['一直在玩', '浅尝辄止 / 已弃坑'],
+    maxPerLine: 10,
+    recentPool: [],
     rows,
   };
 }
@@ -110,6 +114,7 @@ function alignOrders(namesPerRow) {
 function computeLayout(st) {
   const rows = st.rows;
   const dual = st.dual;
+  const N = Math.max(1, Math.min(30, parseInt(st.maxPerLine, 10) || 10));
 
   const namesL = rows.map(r => r.left.map(i => i.name));
   const orderL = st.autoAlign ? alignOrders(namesL) : namesL.map(a => a.map((_, j) => j));
@@ -123,8 +128,10 @@ function computeLayout(st) {
   }
 
   const labelW = Math.max(30, ...rows.map(r => measure(r.label || '', FONT_LABEL)));
-  const colsL = Math.max(0, ...viewL.map(a => a.length));
-  const colsR = dual ? Math.max(0, ...viewR.map(a => a.length)) : 0;
+  const maxLenL = Math.max(0, ...viewL.map(a => a.length));
+  const maxLenR = dual ? Math.max(0, ...viewR.map(a => a.length)) : 0;
+  const colsL = Math.min(N, maxLenL);
+  const colsR = Math.min(N, maxLenR);
   const wL = colsL > 0 ? colsL * ICON + (colsL - 1) * GAP_X : 0;
   const wR = colsR > 0 ? colsR * ICON + (colsR - 1) * GAP_X : 0;
   const headLw = dual ? Math.ceil(measure(st.headers[0] || '', FONT_HEAD)) : 0;
@@ -140,9 +147,22 @@ function computeLayout(st) {
   const titleH = Math.round(TITLE_SIZE * 1.02) + 34;
   const headerH = dual ? 54 : 0;
   const nameH = st.showNames ? NAME_H : 0;
-  const rowH = ICON + nameH + GAP_Y;
+  const lineH = ICON + nameH + LINE_GAP;
   const rowsTop = TOP + titleH + headerH;
-  const rowsH = rows.length * rowH - GAP_Y;
+
+  // 每行块：按每行最多 N 个图标折行，块高随行数增长
+  const rowTops = [], rowBlocks = [];
+  let yy = rowsTop;
+  for (let i = 0; i < rows.length; i++) {
+    const linesL = Math.ceil(viewL[i].length / N);
+    const linesR = dual ? Math.ceil(viewR[i].length / N) : 0;
+    const lines = Math.max(1, linesL, linesR);
+    const block = lines * (ICON + nameH) + (lines - 1) * LINE_GAP;
+    rowTops.push(yy);
+    rowBlocks.push(block);
+    yy += block + GAP_Y;
+  }
+  const rowsH = rows.length ? (yy - GAP_Y - rowsTop) : 0;
   const H = rowsTop + rowsH + MARGIN;
 
   const ops = [];
@@ -156,12 +176,15 @@ function computeLayout(st) {
   }
 
   for (let i = 0; i < rows.length; i++) {
-    const y = rowsTop + i * rowH;
-    ops.push({ type: 'label', text: rows[i].label || '', x: xLabel, cy: y + ICON / 2 });
+    const top = rowTops[i];
+    ops.push({ type: 'label', text: rows[i].label || '', x: xLabel, cy: top + rowBlocks[i] / 2 });
     const sides = dual ? [['left', viewL[i], xL], ['right', viewR[i], xR]] : [['left', viewL[i], xL]];
     for (const [side, arr, secX] of sides) {
       arr.forEach((v, j) => {
-        const x = secX + j * (ICON + GAP_X);
+        const line = Math.floor(j / N);
+        const col = j % N;
+        const x = secX + col * (ICON + GAP_X);
+        const y = top + line * (ICON + nameH + LINE_GAP);
         ops.push({ type: 'tile', x, y, row: i, side, di: j, oi: v.oi, item: v.item });
         if (st.showNames) {
           const t = fitText(v.item.name || '', FONT_NAME, ICON + 14);
@@ -173,7 +196,7 @@ function computeLayout(st) {
 
   return {
     W, H, ops,
-    geom: { xLabel, xL, xR, wL, wR, rowsTop, rowH, rowsH, dual, colsL, colsR, titleH, headerH, nameH },
+    geom: { xLabel, xL, xR, wL, wR, rowsTop, rowsH, dual, colsL, colsR, titleH, headerH, nameH, N, lineH, rowTops, rowBlocks },
     view: rows.map((r, i) => ({ label: r.label, left: viewL[i], right: viewR[i] })),
   };
 }
@@ -248,10 +271,15 @@ function rowYear(label) {
   return m ? +m[0] : null;
 }
 function releaseYearOf(item) {
-  if (item && item.custom) return null;
-  if (item && typeof item.y === 'number' && item.y > 0) return item.y;
-  const hit = LIBRARY.find(g => g.n === item.name);
-  return hit && hit.y ? hit.y : null;
+  if (!item || item.custom) return null;
+  const hit = LIB_BY_NAME.get(item.name);
+  if (hit) {
+    const v = hit.ye || hit.y;
+    if (v) return v;
+  }
+  if (typeof item.ye === 'number' && item.ye > 0) return item.ye;
+  if (typeof item.y === 'number' && item.y > 0) return item.y;
+  return null;
 }
 function yearBlocked(item, rowIdx) {
   const y = releaseYearOf(item);
@@ -269,7 +297,7 @@ function afterMutation() {
 function addPoolItemAt(item, rowIdx, side, pos) {
   const blocked = yearBlocked(item, rowIdx);
   if (blocked) {
-    toast(`「${item.name}」${blocked.y} 年才上线，不能加到 ${blocked.ry} 年`);
+    toast(`「${item.name}」最早 ${blocked.y} 年上线，不能加到 ${blocked.ry} 年`);
     return false;
   }
   const row = state.rows[rowIdx];
@@ -280,8 +308,13 @@ function addPoolItemAt(item, rowIdx, side, pos) {
   else insertAt = disp[Math.max(0, pos)].oi;
   const entry = { name: item.name, icon: item.icon };
   if (item.y) entry.y = item.y;
+  if (item.ye) entry.ye = item.ye;
   if (item.custom) entry.custom = true;
   row[side].splice(insertAt, 0, entry);
+  if (!item.custom && LIB_BY_NAME.has(item.name) && !HOT_SET.has(item.name)) {
+    state.recentPool = [item.name, ...(state.recentPool || []).filter(n => n !== item.name)].slice(0, 30);
+    renderPool();
+  }
   afterMutation();
   const rowName = row.label || '该行';
   toast(`已添加「${item.name}」→ ${rowName}${state.dual ? (side === 'left' ? ' · 左栏' : ' · 右栏') : ''}（游戏池里的图标还在，可继续拖）`);
@@ -316,8 +349,11 @@ function renderPool() {
   const q = $('#poolSearch').value.trim().toLowerCase();
   let list;
   if (!q) {
-    list = HOT_NAMES.map(n => LIB_BY_NAME.get(n)).filter(Boolean);
-    info.textContent = `热门游戏 ${list.length} 款 · 拖到上面年份，或点图标选年份`;
+    const recent = (state.recentPool || []).map(n => LIB_BY_NAME.get(n)).filter(Boolean);
+    const seen = new Set(recent.map(g => g.n));
+    const hot = HOT_NAMES.filter(n => !seen.has(n)).map(n => LIB_BY_NAME.get(n)).filter(Boolean);
+    list = [...recent, ...hot];
+    info.textContent = `热门 ${hot.length} 款` + (recent.length ? ` + 最近搜过 ${recent.length} 款` : '') + ` · 拖到上面年份，或点图标选年份`;
   } else {
     const tokens = q.split(/\s+/).filter(Boolean);
     list = LIBRARY.filter(g => {
@@ -337,7 +373,7 @@ function renderPool() {
     b.className = 'pool-item';
     b.draggable = true;
     b.dataset.name = g.n;
-    b.title = g.n + (g.y ? `（${g.y} 年上线）` : '');
+    b.title = g.n + (g.y ? `（${g.ye && g.ye < g.y ? `${g.ye} 年海外服上线，国服 ${g.y} 年` : `${g.y} 年上线`}）` : '');
     const img = document.createElement('img');
     img.src = g.i; img.alt = ''; img.draggable = false;
     const sp = document.createElement('span');
@@ -402,7 +438,8 @@ function openPoolMenu(item, anchorEl) {
   menu.innerHTML = '';
   poolPickSide = 'left';
   const ttl = mkDiv('mtitle');
-  ttl.textContent = (item.name || '未命名') + (item.y ? ` · ${item.y} 年上线` : '');
+  const iy = releaseYearOf(item);
+  ttl.textContent = (item.name || '未命名') + (iy ? ` · ${iy} 年上线` + (item.y && iy < item.y ? `（国服 ${item.y}）` : '') : '');
   menu.appendChild(ttl);
   const drawBody = () => {
     [...menu.querySelectorAll('.mi, .mtabs')].forEach(n => n.remove());
@@ -423,7 +460,7 @@ function openPoolMenu(item, anchorEl) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mi';
-      b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · ${blocked.y} 年上线，不可选` : '');
+      b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · 最早 ${blocked.y} 年上线，不可选` : '');
       if (blocked) {
         b.disabled = true;
         b.title = `${item.name} ${blocked.y} 年才上线，不能加到 ${blocked.ry} 年`;
@@ -449,13 +486,21 @@ function computeDrop(e) {
   const g = layoutState.geom;
   const x = (e.clientX - rect.left) / scale;
   const y = (e.clientY - rect.top) / scale;
-  let i = Math.floor((y - g.rowsTop + GAP_Y / 2) / g.rowH);
-  i = Math.max(0, Math.min(state.rows.length - 1, i));
+  let i = 0;
+  for (let k = 0; k < state.rows.length; k++) {
+    if (y < g.rowTops[k] + g.rowBlocks[k] + GAP_Y / 2) { i = k; break; }
+    i = k;
+  }
   let side = 'left';
   if (state.dual) side = x >= (g.xR - SECTION_GAP / 2) ? 'right' : 'left';
   const secX = side === 'left' ? g.xL : g.xR;
-  const n = layoutState.view[i][side].length;
-  let p = Math.round((x - secX) / (ICON + GAP_X));
+  const N = g.N, n = layoutState.view[i][side].length;
+  const lines = Math.max(1, Math.ceil(n / N));
+  let line = Math.floor((y - g.rowTops[i] + GAP_Y / 2) / g.lineH);
+  line = Math.max(0, Math.min(lines - 1, line));
+  let col = Math.round((x - secX) / (ICON + GAP_X));
+  col = Math.max(0, Math.min(N, col));
+  let p = line * N + col;
   p = Math.max(0, Math.min(n, p));
   return { row: i, side, p };
 }
@@ -464,8 +509,9 @@ function showIndicator(pos) {
   const ind = $('#insertIndicator');
   const g = layoutState.geom;
   const secX = pos.side === 'left' ? g.xL : g.xR;
-  const ix = secX + pos.p * (ICON + GAP_X) - GAP_X / 2 - 1;
-  const iy = g.rowsTop + pos.row * g.rowH;
+  const line = Math.floor(pos.p / g.N), col = pos.p % g.N;
+  const ix = secX + col * (ICON + GAP_X) - GAP_X / 2 - 1;
+  const iy = g.rowTops[pos.row] + line * g.lineH;
   ind.style.left = Math.round(ix * scale) + 'px';
   ind.style.top = Math.round((iy + 2) * scale) + 'px';
   ind.style.height = Math.round((ICON - 4) * scale) + 'px';
@@ -476,7 +522,7 @@ function applyDrop(src, tgt) {
   const movedItem = layoutState.view[src.row][src.side][src.di].item;
   const blocked = yearBlocked(movedItem, tgt.row);
   if (blocked) {
-    toast(`「${movedItem.name}」${blocked.y} 年才上线，不能移到 ${blocked.ry} 年`);
+    toast(`「${movedItem.name}」最早 ${blocked.y} 年上线，不能移到 ${blocked.ry} 年`);
     return;
   }
   if (src.row === tgt.row && src.side === tgt.side) {
@@ -582,6 +628,7 @@ function saveNow() {
 function cleanItem(it) {
   const o = { name: String(it.name), icon: it.icon };
   if (typeof it.y === 'number' && it.y > 0) o.y = it.y;
+  if (typeof it.ye === 'number' && it.ye > 0) o.ye = it.ye;
   if (it.custom) o.custom = true;
   return o;
 }
@@ -598,12 +645,17 @@ function normalizeState(s) {
     if (typeof s.headers[0] === 'string') headers[0] = s.headers[0];
     if (typeof s.headers[1] === 'string') headers[1] = s.headers[1];
   }
+  const mpl = parseInt(s.maxPerLine, 10);
+  const recentPool = Array.isArray(s.recentPool)
+    ? s.recentPool.filter(n => typeof n === 'string' && LIB_BY_NAME.has(n)).slice(0, 30) : [];
   return {
     title: typeof s.title === 'string' ? s.title : d.title,
     dual: !!s.dual,
     showNames: !!s.showNames,
     autoAlign: s.autoAlign !== false,
     headers,
+    maxPerLine: (mpl >= 3 && mpl <= 30) ? mpl : d.maxPerLine,
+    recentPool,
     rows: rows.length ? rows : d.rows,
   };
 }
@@ -743,6 +795,7 @@ function syncControls() {
   document.body.classList.toggle('mode-single', !state.dual);
   $('#inpHdrL').value = state.headers[0];
   $('#inpHdrR').value = state.headers[1];
+  $('#inpMaxPerLine').value = state.maxPerLine || 10;
 }
 
 /* ================= 事件绑定 ================= */
@@ -764,6 +817,15 @@ function bind() {
   });
   $('#inpHdrL').addEventListener('input', e => { state.headers[0] = e.target.value; renderPreview(); saveDebounced(); });
   $('#inpHdrR').addEventListener('input', e => { state.headers[1] = e.target.value; renderPreview(); saveDebounced(); });
+  $('#inpMaxPerLine').addEventListener('input', e => {
+    let v = parseInt(e.target.value, 10);
+    if (!(v >= 3) || isNaN(v)) v = 10;
+    if (v > 30) v = 30;
+    state.maxPerLine = v;
+    renderPreview();
+    saveDebounced();
+  });
+  $('#inpMaxPerLine').addEventListener('change', e => { e.target.value = state.maxPerLine || 10; });
 
   /* 行管理 */
   const rowList = $('#rowList');
@@ -780,7 +842,6 @@ function bind() {
     const i = +b.dataset.i;
     const act = b.dataset.act;
     if (act === 'del') {
-      if (!confirm(`删除行「${state.rows[i].label || '未命名'}」？该行上的游戏会一起删除。`)) return;
       state.rows.splice(i, 1);
       buildRowList(); renderPreview(); saveDebounced();
       return;

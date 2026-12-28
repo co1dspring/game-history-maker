@@ -31,6 +31,9 @@
       </label>
       <label class="chk"><input type="checkbox" id="chkNames"><span class="chk-t">图标下显示游戏名</span></label>
       <label class="chk"><input type="checkbox" id="chkAuto"><span class="chk-t">自动对齐<em>连续年份同列 · 不留空</em></span></label>
+      <label class="fld">每行最多图标数（超出自动换到下一行）
+        <input id="inpMaxPerLine" type="number" min="4" max="24" step="1" value="10">
+      </label>
       <div class="seg" id="modeSeg">
         <button type="button" data-mode="single">单栏</button>
         <button type="button" data-mode="dual" title="左栏：一直在玩；右栏：浅尝辄止 / 已弃坑">双栏</button>

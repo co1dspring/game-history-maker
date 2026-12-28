@@ -76,12 +76,18 @@ RELEASE = {
  '卡拉彼丘': 2023, '新月同行': 2024, '哈利波特：魔法觉醒': 2021, '环行旅舍': 2023, 'DOTA2': 2013, '云顶之弈': 2019, 'Phigros': 2019,
 }
 
+OVERSEAS = {
+ 'Fate/Grand Order': 2015, 'BanG Dream! 少女乐团派对': 2017, '公主连结Re:Dive': 2018, '坎公骑冠剑': 2020, '蔚蓝档案': 2021,
+ '闪耀！优俊少女': 2021, '胜利女神：新的希望': 2022, '初音未来：缤纷舞台': 2020, '英雄联盟手游': 2020, '和平精英': 2018, '荒野乱斗': 2018,
+ '部落冲突': 2012, '守望先锋2': 2016, 'CS2': 2012, '无畏契约：源能行动': 2020, '我的世界': 2011,
+}
+
 items = []
 # 1) mobile
 entries = json.load(open('_tmp/_mobile_entries.json', encoding='utf-8'))
 for e in entries:
     im = Image.open(f"_tmp/mobile/{e['bundle']}.src")
-    items.append({'n': e['name'], 'a': ALIAS.get(e['name'], ''), 'y': RELEASE.get(e['name'], 0), 'i': enc(im)})
+    items.append({'n': e['name'], 'a': ALIAS.get(e['name'], ''), 'y': RELEASE.get(e['name'], 0), 'ye': min(RELEASE.get(e['name'], 0) or 9999, OVERSEAS.get(e['name'], 9999)) if RELEASE.get(e['name'], 0) else 0, 'i': enc(im)})
 
 # 2) specials copied from 个人游戏史/icons
 SPECIAL = [
@@ -94,7 +100,7 @@ SPECIAL = [
 ]
 for name, path in SPECIAL:
     im = Image.open(path)
-    items.append({'n': name, 'a': ALIAS.get(name, ''), 'y': RELEASE.get(name, 0), 'i': enc(im)})
+    items.append({'n': name, 'a': ALIAS.get(name, ''), 'y': RELEASE.get(name, 0), 'ye': min(RELEASE.get(name, 0) or 9999, OVERSEAS.get(name, 9999)) if RELEASE.get(name, 0) else 0, 'i': enc(im)})
 
 # 3) PC from Steam logos
 PC = [
@@ -111,7 +117,7 @@ seen = {x['n'] for x in items}
 for appid, name in PC:
     if name in seen: continue
     im = Image.open(f'_tmp/pc/{appid}.png')
-    items.append({'n': name, 'a': ALIAS.get(name, ''), 'y': RELEASE.get(name, 0), 'i': enc(im)})
+    items.append({'n': name, 'a': ALIAS.get(name, ''), 'y': RELEASE.get(name, 0), 'ye': min(RELEASE.get(name, 0) or 9999, OVERSEAS.get(name, 9999)) if RELEASE.get(name, 0) else 0, 'i': enc(im)})
     seen.add(name)
 
 os.makedirs('data', exist_ok=True)
