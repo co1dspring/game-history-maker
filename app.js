@@ -234,11 +234,35 @@ function afterMutation() {
   saveDebounced();
 }
 
+function rowYear(label) {
+  const m = /(19|20)\d{2}/.exec(String(label || ''));
+  return m ? +m[0] : null;
+}
+function releaseYearOf(item) {
+  if (item && typeof item.y === 'number' && item.y > 0) return item.y;
+  const hit = LIBRARY.find(g => g.n === item.name);
+  return hit && hit.y ? hit.y : null;
+}
+function yearBlocked(item, rowIdx) {
+  const y = releaseYearOf(item);
+  const ry = rowYear(state.rows[rowIdx] && state.rows[rowIdx].label);
+  if (y && ry && ry < y) return { y, ry };
+  return null;
+}
+
 function addGameToTarget(item) {
   const ri = +$('#selRow').value;
   if (!state.rows[ri]) { toast('请先在左侧选择要加到的行'); return; }
+  const blocked = yearBlocked(item, ri);
+  if (blocked) {
+    toast(`「${item.name}」${blocked.y} 年才上线，不能加到 ${blocked.ry} 年`);
+    return;
+  }
   const side = state.dual ? $('#selSide').value : 'left';
-  state.rows[ri][side].push({ name: item.name, icon: item.icon });
+  const entry = { name: item.name, icon: item.icon };
+  const y = releaseYearOf(item);
+  if (y) entry.y = y;
+  state.rows[ri][side].push(entry);
   afterMutation();
   const rowName = state.rows[ri].label || '该行';
   toast(`已添加「${item.name}」→ ${rowName}${state.dual ? (side === 'left' ? ' · 左栏' : ' · 右栏') : ''}`);
@@ -299,6 +323,11 @@ function showIndicator(pos) {
 
 function applyDrop(src, tgt) {
   const movedItem = layoutState.view[src.row][src.side][src.di].item;
+  const blocked = yearBlocked(movedItem, tgt.row);
+  if (blocked) {
+    toast(`「${movedItem.name}」${blocked.y} 年才上线，不能移到 ${blocked.ry} 年`);
+    return;
+  }
   if (src.row === tgt.row && src.side === tgt.side) {
     const arr = layoutState.view[src.row][src.side].map(v => v.item);
     arr.splice(src.di, 1);
@@ -398,27 +427,39 @@ function renderSearch(showDefault) {
   let list;
   if (!q) {
     if (!showDefault) { box.hidden = true; return; }
-    list = LIBRARY.slice(0, 24);
+    list = LIBRARY;
   } else {
     const tokens = q.split(/\s+/).filter(Boolean);
     list = LIBRARY.filter(g => {
       const hay = (g.n + ' ' + (g.a || '')).toLowerCase();
       return tokens.every(t => hay.includes(t));
-    }).slice(0, 40);
+    });
   }
   if (!list.length) {
     box.innerHTML = `<div class="resnote">没找到「${esc($('#inpSearch').value.trim())}」，可以试试「自定义导入 icon」</div>`;
     box.hidden = false;
     return;
   }
+  const ri = +$('#selRow').value;
+  const ry = rowYear(state.rows[ri] && state.rows[ri].label);
   box.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'reshead';
+  head.textContent = (q ? `找到 ${list.length} 款` : `全部游戏（${list.length} 款）`) + (ry ? ` · 目标 ${ry} 年` : ' · 目标行无年份，不做限制');
+  box.appendChild(head);
   for (const g of list) {
+    const blocked = !!(ry && g.y && ry < g.y);
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'gameres';
+    b.type = 'button';
+    b.className = 'gameres' + (blocked ? ' blocked' : '');
     const img = document.createElement('img'); img.src = g.i; img.alt = '';
     const sp = document.createElement('span'); sp.className = 'nm'; sp.textContent = g.n;
+    const yr = document.createElement('span'); yr.className = 'yr'; yr.textContent = g.y ? String(g.y) : '';
     b.append(img, sp);
-    b.addEventListener('click', () => addGameToTarget({ name: g.n, icon: g.i }));
+    if (g.y) b.append(yr);
+    if (blocked) b.title = `${g.n}（${g.y} 年上线，晚于目标年份）`;
+    else b.title = g.n;
+    b.addEventListener('click', () => addGameToTarget({ name: g.n, icon: g.i, y: g.y }));
     box.appendChild(b);
   }
   box.hidden = false;
@@ -484,13 +525,18 @@ function saveNow() {
     /* 存储超限时静默失败：用户仍可导出配置 */
   }
 }
+function cleanItem(it) {
+  const o = { name: String(it.name), icon: it.icon };
+  if (typeof it.y === 'number' && it.y > 0) o.y = it.y;
+  return o;
+}
 function normalizeState(s) {
   const d = defaultState();
   if (!s || typeof s !== 'object') return null;
   const rows = (Array.isArray(s.rows) ? s.rows : d.rows).map(r => ({
     label: String((r && r.label) ?? ''),
-    left: ((r && r.left) || []).filter(isItem).map(it => ({ name: String(it.name), icon: it.icon })),
-    right: ((r && r.right) || []).filter(isItem).map(it => ({ name: String(it.name), icon: it.icon })),
+    left: ((r && r.left) || []).filter(isItem).map(cleanItem),
+    right: ((r && r.right) || []).filter(isItem).map(cleanItem),
   }));
   const headers = [d.headers[0], d.headers[1]];
   if (Array.isArray(s.headers)) {
@@ -717,6 +763,7 @@ function bind() {
       if (first && !searchResults.hidden) first.click();
     }
   });
+  $('#selRow').addEventListener('change', () => { if (!searchResults.hidden) renderSearch(false); });
 
   /* 自定义 icon */
   $('#inpFile').addEventListener('change', async e => {

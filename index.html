@@ -10,30 +10,30 @@
 <body>
 <header id="topbar">
   <div class="brand">
-    <span class="logo">🎮</span>
+    <div class="logo">🎮</div>
     <div>
       <div class="t1">游戏史生成器</div>
-      <div class="t2">把每年玩过的游戏拖成一张图</div>
+      <div class="t2">把每年玩过的游戏，排成一张「个人游戏史」</div>
     </div>
   </div>
   <div class="acts">
     <span id="saveTip" class="savetip">草稿自动保存在本浏览器</span>
-    <button id="btnExport" class="primary">导出 PNG</button>
+    <button id="btnExport" class="primary"><span class="ico">↓</span>导出 PNG</button>
   </div>
 </header>
 
 <div id="workspace">
   <aside id="sidebar">
     <section>
-      <h3>基础</h3>
+      <h3>基础设置</h3>
       <label class="fld">标题
         <input id="inpTitle" maxlength="20" placeholder="个人游戏史">
       </label>
-      <label class="chk"><input type="checkbox" id="chkNames"> 图标下显示游戏名</label>
-      <label class="chk"><input type="checkbox" id="chkAuto"> 自动对齐：连续年份同列 · 不留空</label>
+      <label class="chk"><input type="checkbox" id="chkNames"><span class="chk-t">图标下显示游戏名</span></label>
+      <label class="chk"><input type="checkbox" id="chkAuto"><span class="chk-t">自动对齐<em>连续年份同列 · 不留空</em></span></label>
       <div class="seg" id="modeSeg">
         <button type="button" data-mode="single">单栏</button>
-        <button type="button" data-mode="dual">双栏（一直在玩 / 浅尝辄止）</button>
+        <button type="button" data-mode="dual" title="左栏：一直在玩；右栏：浅尝辄止 / 已弃坑">双栏</button>
       </div>
       <div id="dualOpts" hidden>
         <label class="fld">左栏标题<input id="inpHdrL" maxlength="16"></label>
@@ -58,8 +58,12 @@
           </select>
         </label>
       </div>
-      <input id="inpSearch" placeholder="搜索游戏名：原神 / 星铁 / 黑神话…" autocomplete="off">
+      <div class="searchwrap">
+        <span class="sico">⌕</span>
+        <input id="inpSearch" placeholder="搜索游戏名：原神 / 星铁 / 黑神话…" autocomplete="off">
+      </div>
       <div id="searchResults" hidden></div>
+      <p class="hint">内置 148 款热门游戏，点搜索框可浏览全部。加进年份早于游戏上线时间的会被拦截。</p>
       <details id="customBox">
         <summary>自定义导入 icon（本地图片 / 图片链接）</summary>
         <label class="fld">游戏名<input id="inpCustomName" maxlength="24" placeholder="图标下显示的名字"></label>
@@ -84,7 +88,7 @@
 
     <p class="foot">
       操作：拖动图标可以换行、换栏、排序；点图标弹出菜单（删除 / 换栏 / 移动）。<br>
-      内置 148 款热门游戏图标，来自 App Store 与 Steam 公开信息，版权归各游戏厂商所有，仅供个人娱乐制作梗图。
+      图标来自 App Store 与 Steam 公开信息，版权归各游戏厂商所有，仅供个人娱乐制作梗图。
     </p>
   </aside>
 
@@ -93,7 +97,11 @@
       <div id="preview"></div>
       <div id="insertIndicator" hidden></div>
     </div>
-    <div id="emptyHint">从左侧「添加游戏」开始，或直接拖动图标调整位置</div>
+    <div id="emptyHint">
+      <div class="eh-ico">🕹️</div>
+      <div class="eh-t">画布还是空的</div>
+      <div class="eh-d">在左侧选好年份，从「添加游戏」里搜一款点一下加入；<br>图标可以随意拖来拖去，点一下图标还有更多操作。</div>
+    </div>
   </main>
 </div>
 
