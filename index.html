@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏史生成器 · 个人游戏史梗图制作</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">
+    <span class="logo">🎮</span>
+    <div>
+      <div class="t1">游戏史生成器</div>
+      <div class="t2">把每年玩过的游戏拖成一张图</div>
+    </div>
+  </div>
+  <div class="acts">
+    <span id="saveTip" class="savetip">草稿自动保存在本浏览器</span>
+    <button id="btnExport" class="primary">导出 PNG</button>
+  </div>
+</header>
+
+<div id="workspace">
+  <aside id="sidebar">
+    <section>
+      <h3>基础</h3>
+      <label class="fld">标题
+        <input id="inpTitle" maxlength="20" placeholder="个人游戏史">
+      </label>
+      <label class="chk"><input type="checkbox" id="chkNames"> 图标下显示游戏名</label>
+      <label class="chk"><input type="checkbox" id="chkAuto"> 自动对齐：连续年份同列 · 不留空</label>
+      <div class="seg" id="modeSeg">
+        <button type="button" data-mode="single">单栏</button>
+        <button type="button" data-mode="dual">双栏（一直在玩 / 浅尝辄止）</button>
+      </div>
+      <div id="dualOpts" hidden>
+        <label class="fld">左栏标题<input id="inpHdrL" maxlength="16"></label>
+        <label class="fld">右栏标题<input id="inpHdrR" maxlength="16"></label>
+      </div>
+    </section>
+
+    <section>
+      <h3>行（年份 / 学段，可自定义）</h3>
+      <div id="rowList"></div>
+      <button id="btnAddRow" type="button" class="ghost wide">＋ 添加一行</button>
+    </section>
+
+    <section>
+      <h3>添加游戏</h3>
+      <div class="target">
+        <label class="fld">加到<select id="selRow"></select></label>
+        <label class="fld dualOnly">栏
+          <select id="selSide">
+            <option value="left">左栏</option>
+            <option value="right">右栏</option>
+          </select>
+        </label>
+      </div>
+      <input id="inpSearch" placeholder="搜索游戏名：原神 / 星铁 / 黑神话…" autocomplete="off">
+      <div id="searchResults" hidden></div>
+      <details id="customBox">
+        <summary>自定义导入 icon（本地图片 / 图片链接）</summary>
+        <label class="fld">游戏名<input id="inpCustomName" maxlength="24" placeholder="图标下显示的名字"></label>
+        <label class="filebtn">📁 选择本地图片<input type="file" id="inpFile" accept="image/*" hidden></label>
+        <div class="urlrow">
+          <input id="inpUrl" placeholder="或粘贴图片 URL">
+          <button id="btnUrlAdd" type="button" class="ghost">添加</button>
+        </div>
+        <p class="hint">图片会自动居中裁成方形，和内置图标一样圆角显示。</p>
+      </details>
+    </section>
+
+    <section>
+      <h3>数据</h3>
+      <div class="datarow">
+        <button id="btnSaveCfg" type="button" class="ghost">导出配置</button>
+        <button id="btnLoadCfg" type="button" class="ghost">导入配置</button>
+        <button id="btnReset" type="button" class="ghost danger">清空重置</button>
+        <input type="file" id="inpCfg" accept=".json,application/json" hidden>
+      </div>
+    </section>
+
+    <p class="foot">
+      操作：拖动图标可以换行、换栏、排序；点图标弹出菜单（删除 / 换栏 / 移动）。<br>
+      内置 148 款热门游戏图标，来自 App Store 与 Steam 公开信息，版权归各游戏厂商所有，仅供个人娱乐制作梗图。
+    </p>
+  </aside>
+
+  <main id="stage">
+    <div id="zoomer">
+      <div id="preview"></div>
+      <div id="insertIndicator" hidden></div>
+    </div>
+    <div id="emptyHint">从左侧「添加游戏」开始，或直接拖动图标调整位置</div>
+  </main>
+</div>
+
+<div id="tileMenu" hidden></div>
+<div id="toast" hidden></div>
+
+<script src="data/games.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
