@@ -83,6 +83,7 @@ function defaultState() {
   return {
     title: '个人游戏史',
     author: '填表人：xxx',
+    showAuthor: true,
     dual: false,
     showNames: false,
     autoAlign: true,
@@ -223,9 +224,9 @@ function computeLayout(st) {
   const tfit = fitTitle(st.title || '', W);
   const titleGlyphH = Math.round((tfit.size || TITLE_SIZE) * 1.02);
   const authorTxt = (typeof st.author === 'string') ? st.author : '';
-  const hasAuthor = !!authorTxt.trim();
-  const subTop = TOP + titleGlyphH + 4;
-  const titleH = titleGlyphH + (hasAuthor ? (4 + SUB_SIZE + 16) : 0) + 34;
+  const hasAuthor = (st.showAuthor !== false) && !!authorTxt.trim();
+  const subTop = TOP + titleGlyphH + 18;
+  const titleH = titleGlyphH + (hasAuthor ? (18 + SUB_SIZE + 38) : 0) + 34;
   const headerH = dual ? 54 : 0;
   const nameH = st.showNames ? NAME_H : 0;
   const lineH = ICON + nameH + LINE_GAP;
@@ -992,6 +993,7 @@ function normalizeState(s) {
   return {
     title: typeof s.title === 'string' ? s.title : d.title,
     author: typeof s.author === 'string' ? s.author : d.author,
+    showAuthor: s.showAuthor !== false,
     dual: !!s.dual,
     showNames: !!s.showNames,
     autoAlign: s.autoAlign !== false,
@@ -1195,6 +1197,7 @@ function downloadText(filename, text) {
 function syncControls() {
   $('#inpTitle').value = state.title;
   if ($('#inpAuthor')) $('#inpAuthor').value = state.author;
+  if ($('#chkAuthor')) $('#chkAuthor').checked = state.showAuthor !== false;
   $('#chkNames').checked = state.showNames;
   $('#chkAuto').checked = state.autoAlign;
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', (b.dataset.mode === 'dual') === state.dual));
@@ -1229,6 +1232,7 @@ function bind() {
   /* 基础控件 */
   $('#inpTitle').addEventListener('input', e => { state.title = e.target.value; renderPreview(); saveDebounced(); });
   $('#inpAuthor').addEventListener('input', e => { state.author = e.target.value; renderPreview(); saveDebounced(); });
+  $('#chkAuthor').addEventListener('change', e => { state.showAuthor = e.target.checked; renderPreview(); saveDebounced(); });
   $('#chkNames').addEventListener('change', e => { state.showNames = e.target.checked; afterMutation(); });
   $('#chkAuto').addEventListener('change', e => { state.autoAlign = e.target.checked; afterMutation(); });
   $('#modeSeg').addEventListener('click', e => {
