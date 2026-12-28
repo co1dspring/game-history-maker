@@ -299,15 +299,6 @@ function renderPreview() {
       d.addEventListener('blur', () => { renderPreview(); });
       d.addEventListener('click', e => e.stopPropagation());
       preview.appendChild(d);
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'row-more';
-      more.textContent = '⋯';
-      more.title = '行操作：改行名 / 上移 / 下移 / 加一行 / 删除';
-      more.style.left = op.menuX + 'px';
-      more.style.top = op.cy + 'px';
-      more.addEventListener('click', e => { e.stopPropagation(); openRowMenu(op.row, more); });
-      preview.appendChild(more);
     } else if (op.type === 'head') {
       const d = mkDiv('p-head ' + op.cls, { left: op.x + 'px', top: op.y + 'px', fontSize: HEAD_SIZE + 'px', color: op.color });
       d.textContent = op.text;
@@ -345,6 +336,26 @@ function fitStage(L) {
   z.style.width = Math.round(L.W * scale) + 'px';
   z.style.height = Math.round(L.H * scale) + 'px';
   $('#preview').style.transform = `scale(${scale})`;
+  renderRowCtrls(L);
+}
+
+/* 行操作「⋯」按钮：在缩放层外（#rowCtrls），固定屏幕尺寸并按缩放比例定位 */
+function renderRowCtrls(L) {
+  const box = $('#rowCtrls');
+  if (!box || !L) return;
+  box.innerHTML = '';
+  for (const op of L.ops) {
+    if (op.type !== 'label') continue;
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'row-more';
+    more.textContent = '⋯';
+    more.title = '行操作：改行名 / 上移 / 下移 / 加一行 / 删除（手机上还可长按年份拖动整行）';
+    more.style.left = Math.round(op.menuX * scale) + 'px';
+    more.style.top = Math.round(op.cy * scale) + 'px';
+    more.addEventListener('click', e => { e.stopPropagation(); openRowMenu(op.row, more); });
+    box.appendChild(more);
+  }
 }
 
 /* ================= 年份限制 & 增删改 ================= */
@@ -416,7 +427,7 @@ function addPoolItemAt(item, rowIdx, side, pos) {
   }
   afterMutation();
   const rowName = row.label || '该行';
-  toast(`已添加「${item.name}」→ ${rowName}${state.dual ? (side === 'left' ? ' · 左栏' : ' · 右栏') : ''}（游戏池里的图标还在，可继续拖）`);
+  toast(`已添加「${item.name}」→ ${rowName}${state.dual ? (side === 'left' ? ' · 左栏' : ' · 右栏') : ''}`);
   return true;
 }
 
@@ -1326,11 +1337,32 @@ function bind() {
   $('#btnSettings').addEventListener('click', () => document.body.classList.toggle('settings-open'));
   $('#settingsMask').addEventListener('click', () => document.body.classList.remove('settings-open'));
 
-  /* 触屏长按拖拽（长按 0.38s 提起图标，拖到画布松手；普通滑动仍是翻页） */
+  /* 触屏长按拖拽：长按图标 0.38s 提起图标拖到画布；长按年份标签则拖动整行换位（普通滑动仍是翻页） */
   let tDrag = null;
   const activateT = (d) => {
     d.active = true;
     hideTileMenu();
+    if (d.labelEl) {
+      d.kind = 'row';
+      d.rowIdx = +d.labelEl.dataset.row;
+      try { d.labelEl.blur(); } catch (e) { /* ignore */ }
+      try { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) { /* ignore */ }
+      const chip = document.createElement('div');
+      chip.className = 'touch-ghost row-ghost';
+      chip.textContent = '↕ ' + ((state.rows[d.rowIdx] && state.rows[d.rowIdx].label) || '未命名');
+      chip.style.left = d.sx + 'px';
+      chip.style.top = d.sy + 'px';
+      document.body.appendChild(chip);
+      d.ghost = chip;
+      const line = document.createElement('div');
+      line.className = 'row-drop-line';
+      document.body.appendChild(line);
+      d.line = line;
+      d.toIdx = d.rowIdx;
+      document.body.classList.add('touch-dragging');
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* ignore */ } }
+      return;
+    }
     const el = d.poolEl || d.tileEl;
     const rect = el.getBoundingClientRect();
     const ghost = document.createElement('div');
@@ -1355,14 +1387,36 @@ function bind() {
     document.body.classList.add('touch-dragging');
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* ignore */ } }
   };
+  const rowInsertionIndex = (clientY) => {
+    const g = layoutState.geom;
+    const rect = $('#preview').getBoundingClientRect();
+    const y = (clientY - rect.top) / scale;
+    let b = 0;
+    for (let k = 0; k < state.rows.length; k++) {
+      if (y > g.rowTops[k] + g.rowBlocks[k] / 2) b = k + 1;
+    }
+    return b;
+  };
+  const positionRowLine = (d, b) => {
+    if (!d.line || !layoutState) return;
+    const g = layoutState.geom;
+    const rect = $('#preview').getBoundingClientRect();
+    let yc;
+    if (b < state.rows.length) yc = g.rowTops[b] - GAP_Y / 2;
+    else { const k = state.rows.length - 1; yc = g.rowTops[k] + g.rowBlocks[k] + GAP_Y / 2; }
+    d.line.style.left = Math.round(rect.left) + 'px';
+    d.line.style.width = Math.round(rect.width) + 'px';
+    d.line.style.top = Math.round(rect.top + yc * scale) + 'px';
+  };
   document.addEventListener('touchstart', e => {
     if (e.touches.length !== 1) return;
     const t = e.touches[0];
     const poolEl = e.target.closest('#poolGrid .pool-item');
     const tileEl = e.target.closest('#preview .tile');
-    if (!poolEl && !tileEl) return;
+    const labelEl = e.target.closest('#preview .p-label');
+    if (!poolEl && !tileEl && !labelEl) return;
     if (tDrag) clearTimeout(tDrag.timer);
-    tDrag = { poolEl, tileEl, sx: t.clientX, sy: t.clientY, active: false, timer: 0 };
+    tDrag = { poolEl, tileEl, labelEl, sx: t.clientX, sy: t.clientY, active: false, timer: 0 };
     tDrag.timer = setTimeout(() => { if (tDrag && !tDrag.active) activateT(tDrag); }, 380);
   }, { passive: true });
   document.addEventListener('touchmove', e => {
@@ -1373,6 +1427,15 @@ function bind() {
       return;
     }
     e.preventDefault();
+    if (tDrag.kind === 'row') {
+      if (tDrag.ghost) {
+        tDrag.ghost.style.left = (t.clientX - 34) + 'px';
+        tDrag.ghost.style.top = (t.clientY - 60) + 'px';
+      }
+      tDrag.toIdx = rowInsertionIndex(t.clientY);
+      positionRowLine(tDrag, tDrag.toIdx);
+      return;
+    }
     if (tDrag.ghost) {
       tDrag.ghost.style.left = (t.clientX - 42) + 'px';
       tDrag.ghost.style.top = (t.clientY - 96) + 'px';
@@ -1389,9 +1452,26 @@ function bind() {
     document.body.classList.remove('touch-dragging');
     if (!d.active) return;
     if (d.ghost) d.ghost.remove();
+    if (d.line) d.line.remove();
     window.__suppressClick = true;
     setTimeout(() => { window.__suppressClick = false; }, 420);
     const ct = (e.changedTouches && e.changedTouches[0]) || null;
+    if (d.kind === 'row') {
+      try { e.preventDefault(); } catch (err) { /* ignore */ }
+      let b = d.toIdx;
+      if ((b == null || b === d.rowIdx) && ct) b = rowInsertionIndex(ct.clientY);
+      if (b == null) return;
+      let to = b > d.rowIdx ? b - 1 : b;
+      to = Math.max(0, Math.min(state.rows.length - 1, to));
+      if (to !== d.rowIdx) {
+        const [r] = state.rows.splice(d.rowIdx, 1);
+        state.rows.splice(to, 0, r);
+        buildRowList();
+        afterMutation();
+        toast(`已把「${r.label || '未命名'}」移到第 ${to + 1} 行`);
+      }
+      return;
+    }
     if (!ct) return;
     const pos = computeDrop({ clientX: ct.clientX, clientY: ct.clientY });
     if (!pos) return;
