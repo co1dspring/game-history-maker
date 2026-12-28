@@ -8,6 +8,7 @@
 const STORE_KEY = 'gameHistoryMaker.v1';
 const ICON = 84, RADIUS = 16, GAP_X = 10, GAP_Y = 16, MARGIN = 56, LABEL_GAP = 26, SECTION_GAP = 64;
 const NAME_H = 26;
+const SUB_SIZE = 40;
 const LINE_GAP = 12;
 const TITLE_SIZE = 118, LABEL_SIZE = 54, HEAD_SIZE = 40, NAME_SIZE = 15;
 const TOP = 46;
@@ -81,6 +82,7 @@ function defaultState() {
   for (let y = 2016; y <= 2026; y++) rows.push({ label: String(y), left: [], right: [] });
   return {
     title: '个人游戏史',
+    author: '填表人：xxx',
     dual: false,
     showNames: false,
     autoAlign: true,
@@ -88,6 +90,7 @@ function defaultState() {
     maxPerLine: 10,
     catFilter: 'all',
     zoom: 100,
+    poolFrac: 0.4,
     recentPool: [],
     rows,
   };
@@ -124,6 +127,18 @@ function fitTitle(text, W) {
     }
   }
   return { size, tw, x: Math.round((W - tw) / 2), k: size / TITLE_SIZE };
+}
+/* 填表人副标题：单行居中，超宽自动缩小 */
+function fitSub(text, W) {
+  const txt = text || '';
+  const maxW = Math.max(120, W - MARGIN * 2);
+  let size = SUB_SIZE;
+  let tw = measure(txt, `600 ${size}px ${FONT_STACK}`);
+  while (tw > maxW && size > 12) {
+    size -= 1;
+    tw = measure(txt, `600 ${size}px ${FONT_STACK}`);
+  }
+  return { size, tw, x: Math.round((W - tw) / 2) };
 }
 
 let toastTimer = null;
@@ -205,7 +220,12 @@ function computeLayout(st) {
   let W = Math.ceil(MARGIN * 2 + labelW + LABEL_GAP + (dual ? effWL + SECTION_GAP + effWR : wL));
   W = Math.max(W, 720);
 
-  const titleH = Math.round(TITLE_SIZE * 1.02) + 34;
+  const tfit = fitTitle(st.title || '', W);
+  const titleGlyphH = Math.round((tfit.size || TITLE_SIZE) * 1.02);
+  const authorTxt = (typeof st.author === 'string') ? st.author : '';
+  const hasAuthor = !!authorTxt.trim();
+  const subTop = TOP + titleGlyphH + 4;
+  const titleH = titleGlyphH + (hasAuthor ? (4 + SUB_SIZE + 16) : 0) + 34;
   const headerH = dual ? 54 : 0;
   const nameH = st.showNames ? NAME_H : 0;
   const lineH = ICON + nameH + LINE_GAP;
@@ -227,8 +247,11 @@ function computeLayout(st) {
   const H = rowsTop + rowsH + MARGIN;
 
   const ops = [];
-  const tfit = fitTitle(st.title || '', W);
   ops.push({ type: 'title', text: st.title || '', x: tfit.x, y: TOP, fontSize: tfit.size, k: tfit.k });
+  if (hasAuthor) {
+    const sfit = fitSub(authorTxt, W);
+    ops.push({ type: 'subtitle', text: authorTxt, x: sfit.x, y: subTop, fontSize: sfit.size });
+  }
 
   if (dual) {
     ops.push({ type: 'head', cls: 'l', text: st.headers[0] || '', x: xL, y: TOP + titleH, color: '#111' });
@@ -310,6 +333,27 @@ function renderPreview() {
       d.addEventListener('blur', () => { renderPreview(); });
       d.addEventListener('click', e => e.stopPropagation());
       preview.appendChild(d);
+    } else if (op.type === 'subtitle') {
+      const d = mkDiv('p-subtitle', { left: op.x + 'px', top: op.y + 'px', fontSize: (op.fontSize || SUB_SIZE) + 'px' });
+      d.textContent = op.text;
+      d.contentEditable = 'true';
+      d.spellcheck = false;
+      d.title = '点一下可以直接修改填表人';
+      d.addEventListener('input', () => {
+        state.author = d.textContent.replace(/[\r\n]+/g, ' ').slice(0, 24);
+        if (layoutState) {
+          const sf = fitSub(state.author, layoutState.W);
+          d.style.fontSize = sf.size + 'px';
+          d.style.left = sf.x + 'px';
+        }
+        const inp = $('#inpAuthor');
+        if (inp && inp.value !== state.author) inp.value = state.author;
+        saveDebounced();
+      });
+      d.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); d.blur(); } });
+      d.addEventListener('blur', () => { renderPreview(); });
+      d.addEventListener('click', e => e.stopPropagation());
+      preview.appendChild(d);
     } else if (op.type === 'label') {
       const d = mkDiv('p-label', { left: op.x + 'px', top: op.cy + 'px', fontSize: LABEL_SIZE + 'px', transform: 'translateY(-50%)' });
       d.textContent = op.text;
@@ -379,18 +423,28 @@ function renderRowCtrls(L) {
     more.type = 'button';
     more.className = 'row-more';
     more.textContent = '⋯';
-    more.title = '行操作：改行名 / 上移 / 下移 / 加一行 / 删除（手机上还可长按年份拖动整行）';
-    more.style.left = Math.round(op.menuX * scale) + 'px';
+    more.title = '点：改行名 / 上移 / 下移 / 加一行 / 删除；手机上长按可拖动整行';
+    more.dataset.row = op.row;
+    more.style.left = (Math.round(op.x * scale) - 32) + 'px';
     more.style.top = Math.round(op.cy * scale) + 'px';
-    more.addEventListener('click', e => { e.stopPropagation(); openRowMenu(op.row, more); });
+    more.addEventListener('click', e => { if (window.__suppressClick) return; e.stopPropagation(); openRowMenu(op.row, more); });
     box.appendChild(more);
   }
 }
 
+/* 画布与游戏池的上下比例（可拖动 #splitter 调整） */
+function applySplit() {
+  const f = Math.max(0.2, Math.min(0.8, (typeof state.poolFrac === 'number') ? state.poolFrac : 0.4));
+  const st = $('#stage'), po = $('#pool');
+  if (st) st.style.flex = `${(1 - f)} 1 0`;
+  if (po) po.style.flex = `${f} 1 0`;
+}
+
 /* ================= 年份限制 & 增删改 ================= */
 function rowYear(label) {
-  const m = /(19|20)\d{2}/.exec(String(label || ''));
-  return m ? +m[0] : null;
+  /* 行标签可写区间如 2026-2027：取其中最大的年份作为判定上限（2027 年发布的游戏也可放进该行） */
+  const ms = String(label || '').match(/(19|20)\d{2}/g);
+  return (ms && ms.length) ? Math.max(...ms.map(Number)) : null;
 }
 function releaseYearOf(item) {
   if (!item || item.custom) return null;
@@ -432,7 +486,7 @@ function afterMutation() {
 function addPoolItemAt(item, rowIdx, side, pos) {
   const blocked = yearBlocked(item, rowIdx);
   if (blocked) {
-    toast(`「${item.name}」最早 ${blocked.y} 年上线，不能加到 ${blocked.ry} 年`);
+    toast(`「${item.name}」最早 ${blocked.y} 年上线，不能加到「${(state.rows[rowIdx] && state.rows[rowIdx].label) || '该行'}」`);
     return false;
   }
   const row = state.rows[rowIdx];
@@ -738,7 +792,7 @@ function openPoolMenu(item, anchorEl) {
       b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · 最早 ${blocked.y} 年上线，不可选` : (dup ? ' · 已添加' : ''));
       if (blocked) {
         b.disabled = true;
-        b.title = `${item.name} ${blocked.y} 年才上线，不能加到 ${blocked.ry} 年`;
+        b.title = `${item.name} ${blocked.y} 年才上线，不能加到「${r.label || '该行'}」`;
       } else if (dup) {
         b.disabled = true;
         b.title = `${item.name} 已在该行${sideLabel(curSide)}`;
@@ -800,7 +854,7 @@ function applyDrop(src, tgt) {
   const movedItem = layoutState.view[src.row][src.side][src.di].item;
   const blocked = yearBlocked(movedItem, tgt.row);
   if (blocked) {
-    toast(`「${movedItem.name}」最早 ${blocked.y} 年上线，不能移到 ${blocked.ry} 年`);
+    toast(`「${movedItem.name}」最早 ${blocked.y} 年上线，不能移到「${(state.rows[tgt.row] && state.rows[tgt.row].label) || '目标行'}」`);
     return;
   }
   const samePlace = src.row === tgt.row && src.side === tgt.side;
@@ -937,6 +991,7 @@ function normalizeState(s) {
     ? [...new Set(s.recentPool.filter(n => typeof n === 'string'))].slice(0, 30) : [];
   return {
     title: typeof s.title === 'string' ? s.title : d.title,
+    author: typeof s.author === 'string' ? s.author : d.author,
     dual: !!s.dual,
     showNames: !!s.showNames,
     autoAlign: s.autoAlign !== false,
@@ -944,6 +999,7 @@ function normalizeState(s) {
     maxPerLine: (mpl >= 3 && mpl <= 30) ? mpl : d.maxPerLine,
     catFilter: ['all', '二游', '竞技', '单机'].includes(s.catFilter) ? s.catFilter : 'all',
     zoom: (parseInt(s.zoom, 10) >= 40 && parseInt(s.zoom, 10) <= 140) ? parseInt(s.zoom, 10) : d.zoom,
+    poolFrac: (typeof s.poolFrac === 'number' && s.poolFrac >= 0.2 && s.poolFrac <= 0.8) ? s.poolFrac : d.poolFrac,
     recentPool,
     rows: rows.length ? rows : d.rows,
   };
@@ -1050,6 +1106,12 @@ async function exportPNG() {
         ctx.strokeStyle = '#111'; ctx.fillStyle = '#111';
         ctx.strokeText(op.text, op.x, op.y);
         ctx.fillText(op.text, op.x, op.y);
+      } else if (op.type === 'subtitle') {
+        ctx.font = `600 ${op.fontSize || SUB_SIZE}px ${FONT_STACK}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#4b5563';
+        ctx.fillText(op.text, op.x, op.y);
       } else if (op.type === 'label') {
         ctx.font = FONT_LABEL;
         ctx.textAlign = 'left';
@@ -1111,6 +1173,7 @@ function downloadText(filename, text) {
 /* ================= 控件同步 ================= */
 function syncControls() {
   $('#inpTitle').value = state.title;
+  if ($('#inpAuthor')) $('#inpAuthor').value = state.author;
   $('#chkNames').checked = state.showNames;
   $('#chkAuto').checked = state.autoAlign;
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', (b.dataset.mode === 'dual') === state.dual));
@@ -1144,6 +1207,7 @@ function bind() {
 
   /* 基础控件 */
   $('#inpTitle').addEventListener('input', e => { state.title = e.target.value; renderPreview(); saveDebounced(); });
+  $('#inpAuthor').addEventListener('input', e => { state.author = e.target.value; renderPreview(); saveDebounced(); });
   $('#chkNames').addEventListener('change', e => { state.showNames = e.target.checked; afterMutation(); });
   $('#chkAuto').addEventListener('change', e => { state.autoAlign = e.target.checked; afterMutation(); });
   $('#modeSeg').addEventListener('click', e => {
@@ -1357,6 +1421,36 @@ function bind() {
     if (!e.target.closest('#tileMenu')) hideTileMenu();
   });
 
+  /* 画布 / 游戏池 分隔条拖动 */
+  const splitter = $('#splitter');
+  if (splitter) {
+    splitter.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      try { splitter.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      splitter.classList.add('dragging');
+      const stEl = $('#stage'), poEl = $('#pool');
+      const cs = getComputedStyle(stEl);
+      const hFlex = Math.max(1, (stEl.offsetHeight - parseFloat(cs.paddingTop || 0) - parseFloat(cs.paddingBottom || 0)) + poEl.offsetHeight);
+      const startY = e.clientY;
+      const startF = Math.max(0.2, Math.min(0.8, (typeof state.poolFrac === 'number') ? state.poolFrac : 0.4));
+      const onMove = ev => {
+        const f = startF + (startY - ev.clientY) / hFlex;
+        state.poolFrac = Math.max(0.2, Math.min(0.8, f));
+        applySplit();
+      };
+      const onUp = () => {
+        splitter.classList.remove('dragging');
+        splitter.removeEventListener('pointermove', onMove);
+        splitter.removeEventListener('pointerup', onUp);
+        splitter.removeEventListener('pointercancel', onUp);
+        saveDebounced();
+      };
+      splitter.addEventListener('pointermove', onMove);
+      splitter.addEventListener('pointerup', onUp);
+      splitter.addEventListener('pointercancel', onUp);
+    });
+  }
+
   /* 缩放滑条 */
   $('#zoomRange').addEventListener('input', e => {
     let v = parseInt(e.target.value, 10);
@@ -1375,11 +1469,9 @@ function bind() {
   const activateT = (d) => {
     d.active = true;
     hideTileMenu();
-    if (d.labelEl) {
+    if (d.rowBtn) {
       d.kind = 'row';
-      d.rowIdx = +d.labelEl.dataset.row;
-      try { d.labelEl.blur(); } catch (e) { /* ignore */ }
-      try { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) { /* ignore */ }
+      d.rowIdx = +d.rowBtn.dataset.row;
       const chip = document.createElement('div');
       chip.className = 'touch-ghost row-ghost';
       chip.textContent = '↕ ' + ((state.rows[d.rowIdx] && state.rows[d.rowIdx].label) || '未命名');
@@ -1446,10 +1538,10 @@ function bind() {
     const t = e.touches[0];
     const poolEl = e.target.closest('#poolGrid .pool-item');
     const tileEl = e.target.closest('#preview .tile');
-    const labelEl = e.target.closest('#preview .p-label');
-    if (!poolEl && !tileEl && !labelEl) return;
+    const rowBtn = e.target.closest('#rowCtrls .row-more');
+    if (!poolEl && !tileEl && !rowBtn) return;
     if (tDrag) clearTimeout(tDrag.timer);
-    tDrag = { poolEl, tileEl, labelEl, sx: t.clientX, sy: t.clientY, active: false, timer: 0 };
+    tDrag = { poolEl, tileEl, rowBtn, sx: t.clientX, sy: t.clientY, active: false, timer: 0 };
     tDrag.timer = setTimeout(() => { if (tDrag && !tDrag.active) activateT(tDrag); }, 380);
   }, { passive: true });
   document.addEventListener('touchmove', e => {
@@ -1530,8 +1622,12 @@ function bind() {
 function init() {
   const stored = loadStored();
   state = stored || defaultState();
-  if (!stored && isMobileLike()) state.zoom = 70;
+  if (isMobileLike()) {
+    if (!stored) state.zoom = 70;
+    if (!stored || typeof stored.poolFrac !== 'number') state.poolFrac = 0.5;
+  }
   syncControls();
+  applySplit();
   buildRowList();
   bind();
   if ((state.recentPool || []).some(n => !LIB_BY_NAME.has(n))) loadExtraLibrary();

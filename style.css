@@ -803,3 +803,34 @@ body.touch-dragging { overflow: hidden; }
   box-shadow: 0 0 8px color-mix(in srgb, var(--site-accent) 70%, transparent);
   z-index: 94; pointer-events: none;
 }
+
+/* ---------- author subtitle ---------- */
+.p-subtitle { position: absolute; white-space: nowrap; color: #4b5563; font-weight: 600; line-height: 1; }
+#preview .p-subtitle { user-select: text; -webkit-user-select: text; cursor: text; }
+#preview .p-subtitle:focus { outline: 2px dashed color-mix(in srgb, var(--site-accent) 60%, transparent); outline-offset: 5px; border-radius: 8px; }
+
+#stage, #pool { box-sizing: border-box; }
+/* ---------- draggable splitter between canvas & pool ---------- */
+#splitter {
+  flex: 0 0 12px;
+  cursor: row-resize;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 7;
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
+}
+#splitter .grip {
+  width: 46px; height: 5px; border-radius: 3px;
+  background: color-mix(in srgb, var(--site-muted) 45%, transparent);
+  transition: calc(140ms * var(--site-motion, 1));
+}
+#splitter:hover .grip, #splitter.dragging .grip { background: var(--site-accent); }
+#rowCtrls .row-more { touch-action: none; -webkit-touch-callout: none; }
+
+/* ---------- mobile：整页定高，上下由分隔条分配 ---------- */
+@media (max-width: 940px) {
+  html, body { height: 100%; overflow: hidden; }
+  #maincol { height: calc(100vh - 60px); min-height: 0; }
+  #stage { height: auto; min-height: 84px; }
+  #pool { height: auto; min-height: 120px; }
+}

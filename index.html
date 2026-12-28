@@ -31,6 +31,9 @@
       <label class="fld">标题
         <input id="inpTitle" maxlength="30" placeholder="个人游戏史">
       </label>
+      <label class="fld">填表人（显示在标题下一行）
+        <input id="inpAuthor" maxlength="24" placeholder="填表人：xxx">
+      </label>
       <div class="seg" id="modeSeg">
         <button type="button" data-mode="single">单栏</button>
         <button type="button" data-mode="dual" title="左栏：一直在玩；右栏：浅尝辄止 / 已弃坑">双栏</button>
@@ -74,7 +77,7 @@
     </section>
 
     <p class="foot">
-      操作：把下方游戏池里的图标拖到上面某一行（拖完池子里的图标还在，可以接着拖到别的年份）；点池子里的图标也可以选择年份加入。画布内图标可拖动/点菜单；点上方大标题可以直接改字；游戏池可按 二游 / 竞技 / 单机 筛选（女性向归二游，卡拉彼丘等可同时属于两类）。<br>
+      操作：把下方游戏池里的图标拖到上面某一行（手机长按图标）；点池子里的图标也可以选择年份加入。画布内图标可拖动/点菜单；点大标题、填表人可直接改字；点行首「⋯」（手机可长按它）可管理/拖动整行；画布与游戏池之间的分隔条可上下拖动调比例；游戏池可按 二游 / 竞技 / 单机 筛选。<br>
       导出 PNG：桌面 Chrome / Edge 会弹出「另存为」可自选保存位置；其他浏览器保存到默认下载目录（可在浏览器设置中开启“下载前询问保存位置”）。手机端：点下方游戏池里的图标选年份，点画布里的图标可移动 / 删除。
       <br>图标来自 App Store 与 Steam 公开信息，版权归各游戏厂商所有，仅供个人娱乐制作梗图。
     </p>
@@ -97,6 +100,8 @@
         <div class="eh-d">从下方游戏池把图标拖到某一年上（手机端长按图标再拖）；<br>拖完池子里的图标还在，可以继续拖到别的年份。</div>
       </div>
     </main>
+
+    <div id="splitter" title="上下拖动调整画布 / 游戏池比例"><span class="grip"></span></div>
 
     <section id="pool">
       <div class="pool-head">
