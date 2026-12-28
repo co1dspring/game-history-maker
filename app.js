@@ -25,7 +25,7 @@ function loadExtraLibrary() {
   if (extraLoaded || extraLoading) return;
   extraLoading = true;
   const s = document.createElement('script');
-  s.src = 'data/games-extra.js?v=20261228b';
+  s.src = 'data/games-extra.js?v=20261228d';
   s.setAttribute('data-extra', '1');
   s.onload = () => {
     extraLoading = false; extraLoaded = true;
@@ -1361,33 +1361,69 @@ function bind() {
     e.stopPropagation();
   });
 
-  /* 自定义 icon */
+  /* 自定义 icon：先选图（预览）→ 填名字 → 点「添加到游戏池」才加入 */
+  let pendingCustomIcon = null;
+  const setPendingCustom = (icon, label) => {
+    pendingCustomIcon = icon;
+    const box = $('#customPreview');
+    const img = $('#customPreviewImg');
+    const txt = $('#customPreviewTxt');
+    if (img) img.src = icon;
+    if (txt) txt.textContent = (label ? `已选好：${label}。` : '图片已选好。') + '填好游戏名后点「添加到游戏池」';
+    if (box) box.hidden = false;
+    const inp = $('#inpCustomName');
+    if (inp && !inp.value.trim()) { try { inp.focus(); } catch (e) { /* ignore */ } }
+  };
+  const resetCustomForm = () => {
+    pendingCustomIcon = null;
+    const box = $('#customPreview');
+    if (box) box.hidden = true;
+    const img = $('#customPreviewImg');
+    if (img) img.removeAttribute('src');
+    const nm = $('#inpCustomName'); if (nm) nm.value = '';
+    const ur = $('#inpUrl'); if (ur) ur.value = '';
+    const fi = $('#inpFile'); if (fi) fi.value = '';
+  };
   $('#inpFile').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     try {
       const du = await fileToDataURL(f);
       const icon = await normalizeImage(du);
-      const name = $('#inpCustomName').value.trim() || f.name.replace(/\.[^.]+$/, '') || '自定义游戏';
-      addCustomToPool(name, icon);
-      e.target.value = '';
+      setPendingCustom(icon, f.name);
     } catch (err) {
       toast(err && err.message === '图片加载失败' ? '这张图片无法解码，请换成 JPG / PNG 截图再试' : '图片读取失败，请重试');
     }
+    e.target.value = '';
   });
   $('#btnUrlAdd').addEventListener('click', async () => {
     const url = $('#inpUrl').value.trim();
-    if (!url) return;
+    if (!url) { toast('先粘贴图片链接'); return; }
     toast('正在获取图片…');
     try {
       const du = await fetchAsDataURL(url);
       const icon = await normalizeImage(du);
-      const name = $('#inpCustomName').value.trim() || '自定义游戏';
-      addCustomToPool(name, icon);
+      setPendingCustom(icon, '图片链接');
       $('#inpUrl').value = '';
     } catch (err) {
       toast('图片获取失败：可换图片链接，或直接上传本地图片');
     }
+  });
+  $('#btnCustomAdd').addEventListener('click', () => {
+    const name = ($('#inpCustomName').value || '').trim();
+    if (!pendingCustomIcon) {
+      toast('请先选择本地图片，或粘贴图片链接后点「载入」');
+      return;
+    }
+    if (!name) {
+      toast('请先填写游戏名');
+      const inp = $('#inpCustomName');
+      if (inp) { try { inp.focus(); } catch (e) { /* ignore */ } }
+      return;
+    }
+    const icon = pendingCustomIcon;
+    resetCustomForm();
+    addCustomToPool(name, icon);
   });
 
   /* 数据 */
