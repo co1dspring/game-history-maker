@@ -78,7 +78,7 @@
 
     <p class="foot">
       操作：把下方游戏池里的图标拖到上面某一行（手机长按图标）；点池子里的图标也可以选择年份加入。画布内图标可拖动/点菜单；点大标题、填表人可直接改字；点行首「⋯」（手机可长按它）可管理/拖动整行；画布与游戏池之间的分隔条可上下拖动调比例；游戏池可按 二游 / 竞技 / 单机 筛选。<br>
-      导出 PNG：桌面 Chrome / Edge 会弹出「另存为」可自选保存位置；其他浏览器保存到默认下载目录（可在浏览器设置中开启“下载前询问保存位置”）。手机端：点下方游戏池里的图标选年份，点画布里的图标可移动 / 删除。
+      导出 PNG：桌面 Chrome / Edge 会弹出「另存为」可自选保存位置；其他浏览器保存到默认下载目录（浏览器设置里可开启“下载前询问保存位置”）。微信 / QQ 等内置浏览器会拦截网页下载，导出时会直接显示图片，长按图片保存到相册即可。手机端：点下方游戏池里的图标选年份，点画布里的图标可移动 / 删除。
       <br>图标来自 App Store 与 Steam 公开信息，版权归各游戏厂商所有，仅供个人娱乐制作梗图。
     </p>
   </aside>
@@ -124,6 +124,15 @@
   </div>
 </div>
 
+<div id="wxModal" hidden>
+  <div class="wx-mask"></div>
+  <div class="wx-card">
+    <div class="wx-t">长按图片保存到相册</div>
+    <div class="wx-imgwrap"><img id="wxImg" alt="导出的游戏史长图"></div>
+    <div class="wx-tip">微信内置浏览器不支持直接下载文件：请<b>长按上方图片</b>选择「保存图片」（电脑端可右键另存为）；或点右上角「···」→「在浏览器中打开」后再导出。</div>
+    <button id="wxClose" type="button" class="ghost wide">关闭</button>
+  </div>
+</div>
 <div id="tileMenu" hidden></div>
 <div id="toast" hidden></div>
 

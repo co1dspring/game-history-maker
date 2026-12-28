@@ -1070,6 +1070,16 @@ async function saveBlob(blob, fname) {
   return 'download';
 }
 
+function isWeChat() {
+  return /MicroMessenger/i.test(navigator.userAgent || '');
+}
+function closeWxModal() {
+  const m = $('#wxModal');
+  if (m) m.hidden = true;
+  const img = $('#wxImg');
+  if (img) img.removeAttribute('src');
+}
+
 async function exportPNG() {
   const btn = $('#btnExport');
   btn.disabled = true;
@@ -1143,6 +1153,15 @@ async function exportPNG() {
       }
     }
 
+    /* 微信内置浏览器会拦截 <a download> 并弹出“在浏览器打开”提示，改成长按图片保存 */
+    if (isWeChat()) {
+      const dataUrl = c.toDataURL('image/png');
+      const img = $('#wxImg');
+      if (img) img.src = dataUrl;
+      const m = $('#wxModal');
+      if (m) m.hidden = false;
+      return;
+    }
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     if (!blob) throw new Error('生成图片失败');
     const fname = ((state.title || '个人游戏史').replace(/[\\/:*?"<>|]/g, '').trim() || '个人游戏史') + '.png';
@@ -1356,6 +1375,10 @@ function bind() {
     toast('已重置');
   });
   $('#btnExport').addEventListener('click', exportPNG);
+  const wxClose = $('#wxClose');
+  if (wxClose) wxClose.addEventListener('click', closeWxModal);
+  const wxMask = document.querySelector('#wxModal .wx-mask');
+  if (wxMask) wxMask.addEventListener('click', closeWxModal);
 
   /* 画布：删除 / 菜单 */
   preview.addEventListener('click', e => {
