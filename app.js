@@ -1,4 +1,6 @@
-/* 游戏史生成器 —— 纯前端单页应用（无依赖） */
+/* 游戏史生成器 —— 纯前端单页应用（无依赖）
+ * 交互：下方游戏池（热门默认展示 + 搜索全部）→ 拖到上方年份行，池中图标不消失可反复拖；
+ * 画布内图标可拖动换行/换位/换栏，点图标弹菜单；支持自动对齐、双栏、显示游戏名、导出 PNG。 */
 (function () {
 'use strict';
 
@@ -14,6 +16,19 @@ const FONT_LABEL = `700 ${LABEL_SIZE}px ${FONT_STACK}`;
 const FONT_HEAD = `700 ${HEAD_SIZE}px ${FONT_STACK}`;
 const FONT_NAME = `600 ${NAME_SIZE}px ${FONT_STACK}`;
 const LIBRARY = window.GAME_LIBRARY || [];
+const LIB_BY_NAME = new Map(LIBRARY.map(g => [g.n, g]));
+const HOT_NAMES = [
+  '原神', '崩坏：星穹铁道', '崩坏3', '绝区零', '明日方舟', '明日方舟：终末地', '鸣潮', '重返未来：1999',
+  '蔚蓝档案', '战双帕弥什', '尘白禁区', '少女前线2：追放', '闪耀！优俊少女', '坎公骑冠剑', '幻塔', '异环',
+  '二重螺旋', '胜利女神：新的希望', '初音未来：缤纷舞台', 'BanG Dream! 少女乐团派对',
+  '蛋仔派对', '元梦之星', '王者荣耀', '王者荣耀世界', '和平精英', '金铲铲之战', '英雄联盟手游', '三角洲行动',
+  '暗区突围', '永劫无间', '逆水寒', '火影忍者', '第五人格', '猫和老鼠', '光·遇', '我的世界', '元气骑士', '战魂铭人',
+  '重生细胞', '暖雪', '江南百景图', '无限暖暖', '恋与深空', '花亦山心之月', '哈利波特：魔法觉醒', '梦幻西游',
+  '开心消消乐', '洛克王国：世界', '白银之城', '燕云十六声', '炉石传说', '卡拉彼丘', 'DOTA2', '云顶之弈',
+  '黑神话：悟空', '艾尔登法环', '博德之门3', '赛博朋克2077', '荒野大镖客：救赎2', 'GTA5', 'CS2', '绝地求生',
+  '守望先锋2', 'Apex英雄', '双人成行', '星露谷物语', '文明6', '只狼', '漫威争锋', '猛兽派对', '鹅鸭杀',
+  '戴森球计划', '鬼谷八荒'
+];
 
 /* ================= 状态 ================= */
 function defaultState() {
@@ -53,13 +68,12 @@ function toast(msg) {
   t.hidden = false;
   t.style.opacity = '1';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.style.opacity = '0'; setTimeout(() => { t.hidden = true; }, 260); }, 1800);
+  toastTimer = setTimeout(() => { t.style.opacity = '0'; setTimeout(() => { t.hidden = true; }, 260); }, 1900);
 }
 
 function isItem(it) { return it && typeof it.name === 'string' && typeof it.icon === 'string' && it.icon.startsWith('data:image'); }
 
 /* ================= 自动对齐算法 =================
- * 与本地 build_dual.py 相同的规则：
  * - 每栏每行排满不留空
  * - 相邻年份都在玩的游戏保持同列
  * - 新游戏里「下一年还在玩」的优先填最左空列，其余按列表顺序填剩余空列
@@ -228,17 +242,13 @@ function fitStage(L) {
   $('#preview').style.transform = `scale(${scale})`;
 }
 
-/* ================= 增删改 ================= */
-function afterMutation() {
-  renderPreview();
-  saveDebounced();
-}
-
+/* ================= 年份限制 & 增删改 ================= */
 function rowYear(label) {
   const m = /(19|20)\d{2}/.exec(String(label || ''));
   return m ? +m[0] : null;
 }
 function releaseYearOf(item) {
+  if (item && item.custom) return null;
   if (item && typeof item.y === 'number' && item.y > 0) return item.y;
   const hit = LIBRARY.find(g => g.n === item.name);
   return hit && hit.y ? hit.y : null;
@@ -250,22 +260,32 @@ function yearBlocked(item, rowIdx) {
   return null;
 }
 
-function addGameToTarget(item) {
-  const ri = +$('#selRow').value;
-  if (!state.rows[ri]) { toast('请先在左侧选择要加到的行'); return; }
-  const blocked = yearBlocked(item, ri);
+function afterMutation() {
+  renderPreview();
+  saveDebounced();
+}
+
+/* 把游戏加进某一行（来自游戏池或自定义图标；pos 为画布显示位置，null 追加末尾） */
+function addPoolItemAt(item, rowIdx, side, pos) {
+  const blocked = yearBlocked(item, rowIdx);
   if (blocked) {
     toast(`「${item.name}」${blocked.y} 年才上线，不能加到 ${blocked.ry} 年`);
-    return;
+    return false;
   }
-  const side = state.dual ? $('#selSide').value : 'left';
+  const row = state.rows[rowIdx];
+  if (!row) return false;
+  const disp = (layoutState && layoutState.view[rowIdx] && layoutState.view[rowIdx][side]) || [];
+  let insertAt;
+  if (pos == null || pos >= disp.length) insertAt = row[side].length;
+  else insertAt = disp[Math.max(0, pos)].oi;
   const entry = { name: item.name, icon: item.icon };
-  const y = releaseYearOf(item);
-  if (y) entry.y = y;
-  state.rows[ri][side].push(entry);
+  if (item.y) entry.y = item.y;
+  if (item.custom) entry.custom = true;
+  row[side].splice(insertAt, 0, entry);
   afterMutation();
-  const rowName = state.rows[ri].label || '该行';
-  toast(`已添加「${item.name}」→ ${rowName}${state.dual ? (side === 'left' ? ' · 左栏' : ' · 右栏') : ''}`);
+  const rowName = row.label || '该行';
+  toast(`已添加「${item.name}」→ ${rowName}${state.dual ? (side === 'left' ? ' · 左栏' : ' · 右栏') : ''}（游戏池里的图标还在，可继续拖）`);
+  return true;
 }
 
 function removeItem(row, side, oi) {
@@ -289,8 +309,139 @@ function movePos(row, side, di, delta) {
   afterMutation();
 }
 
-/* ================= 拖拽 ================= */
-let dragSrc = null;
+/* ================= 游戏池（底部） ================= */
+function renderPool() {
+  const grid = $('#poolGrid');
+  const info = $('#poolInfo');
+  const q = $('#poolSearch').value.trim().toLowerCase();
+  let list;
+  if (!q) {
+    list = HOT_NAMES.map(n => LIB_BY_NAME.get(n)).filter(Boolean);
+    info.textContent = `热门游戏 ${list.length} 款 · 拖到上面年份，或点图标选年份`;
+  } else {
+    const tokens = q.split(/\s+/).filter(Boolean);
+    list = LIBRARY.filter(g => {
+      const hay = (g.n + ' ' + (g.a || '')).toLowerCase();
+      return tokens.every(t => hay.includes(t));
+    });
+    info.textContent = `找到 ${list.length} 款 / 全库 ${LIBRARY.length} 款`;
+  }
+  grid.innerHTML = '';
+  if (!list.length) {
+    grid.innerHTML = `<div class="resnote">没找到「${esc($('#poolSearch').value.trim())}」——可以到左侧「自定义导入 icon」上传图片或贴图片链接</div>`;
+    return;
+  }
+  for (const g of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pool-item';
+    b.draggable = true;
+    b.dataset.name = g.n;
+    b.title = g.n + (g.y ? `（${g.y} 年上线）` : '');
+    const img = document.createElement('img');
+    img.src = g.i; img.alt = ''; img.draggable = false;
+    const sp = document.createElement('span');
+    sp.className = 'pn'; sp.textContent = g.n;
+    b.append(img, sp);
+    grid.appendChild(b);
+  }
+}
+
+/* ================= 浮动菜单 ================= */
+function hideTileMenu() { $('#tileMenu').hidden = true; }
+
+function placeMenu(anchorEl, estW, estH) {
+  const menu = $('#tileMenu');
+  menu.hidden = false;
+  const r = anchorEl.getBoundingClientRect();
+  const mw = menu.offsetWidth || estW || 150;
+  const mh = menu.offsetHeight || estH || 200;
+  const mx = Math.min(window.innerWidth - mw - 8, Math.max(8, r.left));
+  let my = r.top - mh - 6;
+  if (my < 8) my = Math.min(window.innerHeight - mh - 8, r.bottom + 6);
+  menu.style.left = Math.max(8, mx) + 'px';
+  menu.style.top = Math.max(8, my) + 'px';
+}
+
+/* 画布内图标菜单 */
+function openTileMenu(tileEl) {
+  const row = +tileEl.dataset.row, side = tileEl.dataset.side, oi = +tileEl.dataset.oi, di = +tileEl.dataset.di;
+  const view = layoutState.view[row][side];
+  const item = view[di].item;
+  const menu = $('#tileMenu');
+  menu.innerHTML = '';
+  const ttl = mkDiv('mtitle');
+  ttl.textContent = item.name || '未命名';
+  menu.appendChild(ttl);
+  const mk = (label, fn, cls, disabled) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mi' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    if (disabled) b.disabled = true;
+    b.addEventListener('click', ev => { ev.stopPropagation(); hideTileMenu(); fn(); });
+    menu.appendChild(b);
+    return b;
+  };
+  if (!state.autoAlign) {
+    mk('← 前移一位', () => movePos(row, side, di, -1), '', di <= 0);
+    mk('→ 后移一位', () => movePos(row, side, di, +1), '', di >= view.length - 1);
+  }
+  if (state.dual) {
+    const other = side === 'left' ? 'right' : 'left';
+    mk(other === 'left' ? '← 移到左栏' : '移到右栏 →', () => moveSide(row, side, oi));
+  }
+  mk('删除', () => removeItem(row, side, oi), 'danger');
+  placeMenu(tileEl, 140, 140);
+}
+
+/* 游戏池图标点击 → 选择年份的菜单 */
+let poolPickSide = 'left';
+function openPoolMenu(item, anchorEl) {
+  const menu = $('#tileMenu');
+  menu.innerHTML = '';
+  poolPickSide = 'left';
+  const ttl = mkDiv('mtitle');
+  ttl.textContent = (item.name || '未命名') + (item.y ? ` · ${item.y} 年上线` : '');
+  menu.appendChild(ttl);
+  const drawBody = () => {
+    [...menu.querySelectorAll('.mi, .mtabs')].forEach(n => n.remove());
+    if (state.dual) {
+      const tabs = mkDiv('mtabs');
+      [['left', state.headers[0] || '左栏'], ['right', state.headers[1] || '右栏']].forEach(([sd, label]) => {
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = poolPickSide === sd ? 'on' : '';
+        tb.textContent = label;
+        tb.addEventListener('click', ev => { ev.stopPropagation(); poolPickSide = sd; drawBody(); });
+        tabs.appendChild(tb);
+      });
+      menu.appendChild(tabs);
+    }
+    state.rows.forEach((r, i) => {
+      const blocked = yearBlocked(item, i);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mi';
+      b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · ${blocked.y} 年上线，不可选` : '');
+      if (blocked) {
+        b.disabled = true;
+        b.title = `${item.name} ${blocked.y} 年才上线，不能加到 ${blocked.ry} 年`;
+      }
+      b.addEventListener('click', ev => {
+        ev.stopPropagation();
+        hideTileMenu();
+        addPoolItemAt(item, i, state.dual ? poolPickSide : 'left', null);
+      });
+      menu.appendChild(b);
+    });
+  };
+  drawBody();
+  placeMenu(anchorEl, 160, 240);
+}
+
+/* ================= 画布内拖拽 ================= */
+let dragSrc = null; // {kind:'board', row, side, di, oi} | {kind:'pool', name, icon, y}
 
 function computeDrop(e) {
   if (!layoutState) return null;
@@ -346,57 +497,7 @@ function applyDrop(src, tgt) {
   afterMutation();
 }
 
-/* ================= 图标菜单 ================= */
-function hideTileMenu() { $('#tileMenu').hidden = true; }
-
-function openTileMenu(tileEl) {
-  const row = +tileEl.dataset.row, side = tileEl.dataset.side, oi = +tileEl.dataset.oi, di = +tileEl.dataset.di;
-  const view = layoutState.view[row][side];
-  const item = view[di].item;
-  const menu = $('#tileMenu');
-  menu.innerHTML = '';
-  const ttl = mkDiv('mtitle');
-  ttl.textContent = item.name || '未命名';
-  menu.appendChild(ttl);
-  const mk = (label, fn, cls, disabled) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'mi' + (cls ? ' ' + cls : '');
-    b.textContent = label;
-    if (disabled) b.disabled = true;
-    b.addEventListener('click', ev => { ev.stopPropagation(); hideTileMenu(); fn(); });
-    menu.appendChild(b);
-    return b;
-  };
-  if (!state.autoAlign) {
-    mk('← 前移一位', () => movePos(row, side, di, -1), '', di <= 0);
-    mk('→ 后移一位', () => movePos(row, side, di, +1), '', di >= view.length - 1);
-  }
-  if (state.dual) {
-    const other = side === 'left' ? 'right' : 'left';
-    mk(other === 'left' ? '← 移到左栏' : '移到右栏 →', () => moveSide(row, side, oi));
-  }
-  mk('删除', () => removeItem(row, side, oi), 'danger');
-
-  menu.hidden = false;
-  const r = tileEl.getBoundingClientRect();
-  const mw = menu.offsetWidth || 140, mh = menu.offsetHeight || 140;
-  const mx = Math.min(window.innerWidth - mw - 8, Math.max(8, r.left));
-  let my = r.bottom + 6;
-  if (my + mh > window.innerHeight - 8) my = Math.max(8, r.top - mh - 6);
-  menu.style.left = mx + 'px';
-  menu.style.top = my + 'px';
-}
-
 /* ================= 侧栏：行管理 ================= */
-function refreshRowSelect() {
-  const sel = $('#selRow');
-  const cur = sel.value;
-  sel.innerHTML = state.rows.map((r, i) => `<option value="${i}">${esc(r.label || '（未命名）')}</option>`).join('');
-  if (cur !== '' && +cur < state.rows.length) sel.value = cur;
-  else sel.value = String(Math.max(0, state.rows.length - 1));
-}
-
 function buildRowList() {
   const box = $('#rowList');
   box.innerHTML = '';
@@ -404,65 +505,18 @@ function buildRowList() {
     const div = document.createElement('div');
     div.className = 'rowitem';
     div.innerHTML = `<input class="rowlabel" data-i="${i}" maxlength="8" placeholder="年份 / 学段">
-      <button type="button" class="mini add" data-act="add" data-i="${i}" title="向这一行添加游戏">＋</button>
       <button type="button" data-act="up" data-i="${i}" title="上移">↑</button>
       <button type="button" data-act="down" data-i="${i}" title="下移">↓</button>
       <button type="button" class="del" data-act="del" data-i="${i}" title="删除这一行">✕</button>`;
     div.querySelector('input').value = r.label;
     box.appendChild(div);
   });
-  refreshRowSelect();
 }
 
 function nextRowLabel() {
   const last = state.rows.length ? state.rows[state.rows.length - 1].label.trim() : '';
   if (/^\d+$/.test(last)) return String(+last + 1);
   return '新行';
-}
-
-/* ================= 侧栏：搜索添加 ================= */
-function renderSearch(showDefault) {
-  const box = $('#searchResults');
-  const q = $('#inpSearch').value.trim().toLowerCase();
-  let list;
-  if (!q) {
-    if (!showDefault) { box.hidden = true; return; }
-    list = LIBRARY;
-  } else {
-    const tokens = q.split(/\s+/).filter(Boolean);
-    list = LIBRARY.filter(g => {
-      const hay = (g.n + ' ' + (g.a || '')).toLowerCase();
-      return tokens.every(t => hay.includes(t));
-    });
-  }
-  if (!list.length) {
-    box.innerHTML = `<div class="resnote">没找到「${esc($('#inpSearch').value.trim())}」，可以试试「自定义导入 icon」</div>`;
-    box.hidden = false;
-    return;
-  }
-  const ri = +$('#selRow').value;
-  const ry = rowYear(state.rows[ri] && state.rows[ri].label);
-  box.innerHTML = '';
-  const head = document.createElement('div');
-  head.className = 'reshead';
-  head.textContent = (q ? `找到 ${list.length} 款` : `全部游戏（${list.length} 款）`) + (ry ? ` · 目标 ${ry} 年` : ' · 目标行无年份，不做限制');
-  box.appendChild(head);
-  for (const g of list) {
-    const blocked = !!(ry && g.y && ry < g.y);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'gameres' + (blocked ? ' blocked' : '');
-    const img = document.createElement('img'); img.src = g.i; img.alt = '';
-    const sp = document.createElement('span'); sp.className = 'nm'; sp.textContent = g.n;
-    const yr = document.createElement('span'); yr.className = 'yr'; yr.textContent = g.y ? String(g.y) : '';
-    b.append(img, sp);
-    if (g.y) b.append(yr);
-    if (blocked) b.title = `${g.n}（${g.y} 年上线，晚于目标年份）`;
-    else b.title = g.n;
-    b.addEventListener('click', () => addGameToTarget({ name: g.n, icon: g.i, y: g.y }));
-    box.appendChild(b);
-  }
-  box.hidden = false;
 }
 
 /* ================= 自定义 icon 导入 ================= */
@@ -528,6 +582,7 @@ function saveNow() {
 function cleanItem(it) {
   const o = { name: String(it.name), icon: it.icon };
   if (typeof it.y === 'number' && it.y > 0) o.y = it.y;
+  if (it.custom) o.custom = true;
   return o;
 }
 function normalizeState(s) {
@@ -694,6 +749,7 @@ function syncControls() {
 function bind() {
   const preview = $('#preview');
   const indicator = $('#insertIndicator');
+  const poolGrid = $('#poolGrid');
 
   /* 基础控件 */
   $('#inpTitle').addEventListener('input', e => { state.title = e.target.value; renderPreview(); saveDebounced(); });
@@ -715,7 +771,6 @@ function bind() {
     const inp = e.target.closest('.rowlabel');
     if (!inp) return;
     state.rows[+inp.dataset.i].label = inp.value;
-    refreshRowSelect();
     renderPreview();
     saveDebounced();
   });
@@ -724,13 +779,6 @@ function bind() {
     if (!b) return;
     const i = +b.dataset.i;
     const act = b.dataset.act;
-    if (act === 'add') {
-      $('#selRow').value = String(i);
-      if (state.dual) $('#selSide').value = 'left';
-      $('#inpSearch').focus();
-      $('#inpSearch').scrollIntoView({ block: 'nearest' });
-      return;
-    }
     if (act === 'del') {
       if (!confirm(`删除行「${state.rows[i].label || '未命名'}」？该行上的游戏会一起删除。`)) return;
       state.rows.splice(i, 1);
@@ -747,23 +795,36 @@ function bind() {
   $('#btnAddRow').addEventListener('click', () => {
     state.rows.push({ label: nextRowLabel(), left: [], right: [] });
     buildRowList();
-    $('#selRow').value = String(state.rows.length - 1);
     renderPreview(); saveDebounced();
   });
 
-  /* 搜索添加 */
-  const inpSearch = $('#inpSearch');
-  const searchResults = $('#searchResults');
-  searchResults.addEventListener('mousedown', e => e.preventDefault());
-  inpSearch.addEventListener('input', () => renderSearch(false));
-  inpSearch.addEventListener('focus', () => renderSearch(true));
-  inpSearch.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      const first = searchResults.querySelector('.gameres');
-      if (first && !searchResults.hidden) first.click();
-    }
+  /* 游戏池：搜索 & 拖拽 & 点击选年份 */
+  $('#poolSearch').addEventListener('input', renderPool);
+  poolGrid.addEventListener('dragstart', e => {
+    const el = e.target.closest('.pool-item');
+    if (!el) return;
+    const g = LIB_BY_NAME.get(el.dataset.name);
+    if (!g) return;
+    dragSrc = { kind: 'pool', name: g.n, icon: g.i, y: g.y };
+    el.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'copy';
+    try { e.dataTransfer.setData('text/plain', 'pool:' + g.n); } catch (err) { /* IE */ }
+    hideTileMenu();
   });
-  $('#selRow').addEventListener('change', () => { if (!searchResults.hidden) renderSearch(false); });
+  poolGrid.addEventListener('dragend', e => {
+    const el = e.target.closest('.pool-item');
+    if (el) el.classList.remove('dragging');
+    dragSrc = null;
+    indicator.hidden = true;
+  });
+  poolGrid.addEventListener('click', e => {
+    const el = e.target.closest('.pool-item');
+    if (!el) return;
+    const g = LIB_BY_NAME.get(el.dataset.name);
+    if (!g) return;
+    openPoolMenu({ name: g.n, icon: g.i, y: g.y }, el);
+    e.stopPropagation();
+  });
 
   /* 自定义 icon */
   $('#inpFile').addEventListener('change', async e => {
@@ -773,7 +834,7 @@ function bind() {
       const du = await fileToDataURL(f);
       const icon = await normalizeImage(du);
       const name = $('#inpCustomName').value.trim() || f.name.replace(/\.[^.]+$/, '') || '自定义游戏';
-      addGameToTarget({ name, icon });
+      openPoolMenu({ name, icon, custom: true }, e.target.closest('label') || e.target);
       e.target.value = '';
     } catch (err) {
       toast('图片读取失败');
@@ -787,7 +848,7 @@ function bind() {
       const du = await fetchAsDataURL(url);
       const icon = await normalizeImage(du);
       const name = $('#inpCustomName').value.trim() || '自定义游戏';
-      addGameToTarget({ name, icon });
+      openPoolMenu({ name, icon, custom: true }, $('#btnUrlAdd'));
       $('#inpUrl').value = '';
     } catch (err) {
       toast('图片获取失败：可换图片链接，或直接上传本地图片');
@@ -823,7 +884,7 @@ function bind() {
   });
   $('#btnExport').addEventListener('click', exportPNG);
 
-  /* 预览交互：删除 / 菜单 */
+  /* 画布：删除 / 菜单 */
   preview.addEventListener('click', e => {
     if (e.target.closest('.tile-del')) {
       const t = e.target.closest('.tile');
@@ -834,11 +895,11 @@ function bind() {
     if (t) { openTileMenu(t); e.stopPropagation(); }
   });
 
-  /* 拖拽 */
+  /* 画布：拖拽（画布内移动 + 游戏池拖入） */
   preview.addEventListener('dragstart', e => {
     const t = e.target.closest('.tile');
     if (!t) return;
-    dragSrc = { row: +t.dataset.row, side: t.dataset.side, di: +t.dataset.di, oi: +t.dataset.oi };
+    dragSrc = { kind: 'board', row: +t.dataset.row, side: t.dataset.side, di: +t.dataset.di, oi: +t.dataset.oi };
     t.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
     try { e.dataTransfer.setData('text/plain', 'tile'); } catch (err) { /* IE */ }
@@ -852,10 +913,14 @@ function bind() {
   });
   preview.addEventListener('dragover', e => {
     if (!dragSrc) return;
+    const st = $('#stage');
+    const sr = st.getBoundingClientRect();
+    if (e.clientY < sr.top + 56) st.scrollTop -= 16;
+    else if (e.clientY > sr.bottom - 56) st.scrollTop += 16;
     const pos = computeDrop(e);
     if (!pos) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
+    e.dataTransfer.dropEffect = dragSrc.kind === 'pool' ? 'copy' : 'move';
     showIndicator(pos);
   });
   preview.addEventListener('drop', e => {
@@ -865,17 +930,21 @@ function bind() {
     indicator.hidden = true;
     const src = dragSrc;
     dragSrc = null;
-    if (pos && layoutState.view[src.row][src.side][src.di]) applyDrop(src, pos);
+    if (!pos) return;
+    if (src.kind === 'pool') {
+      addPoolItemAt({ name: src.name, icon: src.icon, y: src.y }, pos.row, state.dual ? pos.side : 'left', pos.p);
+    } else if (layoutState.view[src.row] && layoutState.view[src.row][src.side] && layoutState.view[src.row][src.side][src.di]) {
+      applyDrop(src, pos);
+    }
   });
   preview.addEventListener('dragleave', e => {
     if (e.relatedTarget && preview.contains(e.relatedTarget)) return;
     indicator.hidden = true;
   });
 
-  /* 全局点击收起 */
+  /* 全局点击收起菜单 */
   document.addEventListener('click', e => {
     if (!e.target.closest('#tileMenu')) hideTileMenu();
-    if (!e.target.closest('#searchResults') && e.target !== inpSearch) searchResults.hidden = true;
   });
 
   window.addEventListener('resize', () => { if (layoutState) fitStage(layoutState); });
@@ -889,6 +958,7 @@ function init() {
   buildRowList();
   bind();
   renderPreview();
+  renderPool();
 }
 
 init();

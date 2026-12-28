@@ -310,9 +310,17 @@ button.wide { width: 100%; margin-top: 6px; padding: 7px 10px; border-style: das
 .foot { font-size: 11px; color: #94a3b8; line-height: 1.7; margin: 6px 2px 0; }
 
 /* ---------- stage / preview ---------- */
-#stage {
+#maincol {
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#stage {
+  flex: 3 1 0;
+  min-width: 0;
+  min-height: 150px;
   overflow: auto;
   padding: calc(24px * var(--site-space, 1)) calc(26px * var(--site-space, 1)) calc(44px * var(--site-space, 1));
   position: relative;
@@ -418,7 +426,20 @@ button.wide { width: 100%; margin-top: 6px; padding: 7px 10px; border-style: das
   box-shadow: 0 10px 30px rgba(15, 23, 42, .18);
   padding: 4px;
   min-width: 118px;
+  max-height: min(380px, 62vh);
+  overflow-y: auto;
 }
+.mtabs { display: flex; gap: 4px; padding: 2px 4px 5px; }
+.mtabs button {
+  flex: 1;
+  border: 1px solid var(--site-border);
+  background: var(--site-surface);
+  border-radius: 7px;
+  font-size: 11.5px;
+  padding: 4px 0;
+  color: var(--site-muted);
+}
+.mtabs button.on { background: var(--site-accent); color: var(--site-on-accent); border-color: var(--site-accent); }
 #tileMenu .mi {
   display: block;
   width: 100%;
@@ -475,4 +496,109 @@ body.mode-single .dualOnly { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+/* ---------- game pool (bottom) ---------- */
+#pool {
+  flex: 2 1 0;
+  min-height: 168px;
+  display: flex;
+  flex-direction: column;
+  background: var(--site-surface);
+  border-top: 1px solid var(--site-border);
+  box-shadow: 0 -4px 18px rgba(15, 23, 42, .05);
+  z-index: 5;
+}
+.pool-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(10px * var(--site-space, 1)) calc(18px * var(--site-space, 1)) calc(8px * var(--site-space, 1));
+}
+.pool-searchwrap { position: relative; flex: 1 1 auto; min-width: 0; }
+.pool-searchwrap .psico {
+  position: absolute;
+  left: 14px; top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  color: var(--site-muted);
+  pointer-events: none;
+}
+#poolSearch {
+  width: 100%;
+  font-family: inherit;
+  font-size: calc(15px * var(--site-type, 1));
+  padding: calc(11px * var(--site-space, 1)) 14px calc(11px * var(--site-space, 1)) 40px;
+  border: 1.5px solid var(--site-border);
+  border-radius: calc(var(--site-radius) + 2px);
+  background: var(--site-surface);
+  color: var(--site-fg);
+  transition: calc(140ms * var(--site-motion, 1));
+}
+#poolSearch::placeholder { color: var(--site-muted); opacity: .85; }
+#poolSearch:focus {
+  outline: none;
+  border-color: var(--site-accent);
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--site-accent) 16%, transparent);
+}
+.pool-info {
+  flex: 0 0 auto;
+  font-size: calc(12px * var(--site-type, 1));
+  color: var(--site-muted);
+  white-space: nowrap;
+}
+.pool-grid {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 2px calc(18px * var(--site-space, 1)) calc(16px * var(--site-space, 1));
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px 4px;
+  align-content: start;
+  scrollbar-width: thin;
+}
+.pool-item {
+  border: none;
+  background: transparent;
+  padding: 5px 2px 4px;
+  border-radius: calc(var(--site-radius) + 2px);
+  cursor: grab;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: background calc(120ms * var(--site-motion, 1)), transform calc(120ms * var(--site-motion, 1));
+  font-family: inherit;
+}
+.pool-item:hover { background: color-mix(in srgb, var(--site-accent) 7%, #fff); transform: translateY(-1px); }
+.pool-item:active { cursor: grabbing; }
+.pool-item img {
+  width: 56px; height: 56px;
+  border-radius: 14px;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .16);
+}
+.pool-item .pn {
+  font-size: calc(11px * var(--site-type, 1));
+  color: var(--site-muted);
+  max-width: 78px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+.pool-item.dragging { opacity: .45; }
+.pool-grid .resnote {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 26px 10px;
+  font-size: calc(13px * var(--site-type, 1));
+  color: var(--site-muted);
+}
+@media (max-width: 940px) {
+  #workspace { flex-direction: column; }
+  #maincol { min-height: 56vh; }
 }

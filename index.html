@@ -48,32 +48,14 @@
     </section>
 
     <section>
-      <h3>添加游戏</h3>
-      <div class="target">
-        <label class="fld">加到<select id="selRow"></select></label>
-        <label class="fld dualOnly">栏
-          <select id="selSide">
-            <option value="left">左栏</option>
-            <option value="right">右栏</option>
-          </select>
-        </label>
+      <h3>自定义导入 icon</h3>
+      <label class="fld">游戏名<input id="inpCustomName" maxlength="24" placeholder="图标下显示的名字"></label>
+      <label class="filebtn">📁 选择本地图片<input type="file" id="inpFile" accept="image/*" hidden></label>
+      <div class="urlrow">
+        <input id="inpUrl" placeholder="或粘贴图片 URL">
+        <button id="btnUrlAdd" type="button" class="ghost">添加</button>
       </div>
-      <div class="searchwrap">
-        <span class="sico">⌕</span>
-        <input id="inpSearch" placeholder="搜索游戏名：原神 / 星铁 / 黑神话…" autocomplete="off">
-      </div>
-      <div id="searchResults" hidden></div>
-      <p class="hint">内置 148 款热门游戏，点搜索框可浏览全部。加进年份早于游戏上线时间的会被拦截。</p>
-      <details id="customBox">
-        <summary>自定义导入 icon（本地图片 / 图片链接）</summary>
-        <label class="fld">游戏名<input id="inpCustomName" maxlength="24" placeholder="图标下显示的名字"></label>
-        <label class="filebtn">📁 选择本地图片<input type="file" id="inpFile" accept="image/*" hidden></label>
-        <div class="urlrow">
-          <input id="inpUrl" placeholder="或粘贴图片 URL">
-          <button id="btnUrlAdd" type="button" class="ghost">添加</button>
-        </div>
-        <p class="hint">图片会自动居中裁成方形，和内置图标一样圆角显示。</p>
-      </details>
+      <p class="hint">图片会自动居中裁成方形，添加时选择要放进哪一行。</p>
     </section>
 
     <section>
@@ -87,22 +69,35 @@
     </section>
 
     <p class="foot">
-      操作：拖动图标可以换行、换栏、排序；点图标弹出菜单（删除 / 换栏 / 移动）。<br>
+      操作：把下方游戏池里的图标拖到上面某一行（拖完池子里的图标还在，可以接着拖到别的年份）；点池子里的图标也可以选择年份加入。画布内的图标可以继续拖动换行换位，点一下弹出菜单。<br>
       图标来自 App Store 与 Steam 公开信息，版权归各游戏厂商所有，仅供个人娱乐制作梗图。
     </p>
   </aside>
 
-  <main id="stage">
-    <div id="zoomer">
-      <div id="preview"></div>
-      <div id="insertIndicator" hidden></div>
-    </div>
-    <div id="emptyHint">
-      <div class="eh-ico">🕹️</div>
-      <div class="eh-t">画布还是空的</div>
-      <div class="eh-d">在左侧选好年份，从「添加游戏」里搜一款点一下加入；<br>图标可以随意拖来拖去，点一下图标还有更多操作。</div>
-    </div>
-  </main>
+  <div id="maincol">
+    <main id="stage">
+      <div id="zoomer">
+        <div id="preview"></div>
+        <div id="insertIndicator" hidden></div>
+      </div>
+      <div id="emptyHint">
+        <div class="eh-ico">🕹️</div>
+        <div class="eh-t">画布还是空的</div>
+        <div class="eh-d">从下方游戏池把图标拖到某一年上；<br>拖完池子里的图标还在，可以继续拖到别的年份。</div>
+      </div>
+    </main>
+
+    <section id="pool">
+      <div class="pool-head">
+        <div class="pool-searchwrap">
+          <span class="psico">⌕</span>
+          <input id="poolSearch" autocomplete="off" placeholder="搜索全部 148 款游戏（冷门游戏也在这里）：星铁 / FGO / 鬼谷八荒…">
+        </div>
+        <div id="poolInfo" class="pool-info">热门游戏</div>
+      </div>
+      <div id="poolGrid" class="pool-grid"></div>
+    </section>
+  </div>
 </div>
 
 <div id="tileMenu" hidden></div>
