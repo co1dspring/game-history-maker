@@ -19,10 +19,6 @@ const FONT_NAME = `600 ${NAME_SIZE}px ${FONT_STACK}`;
 const LIBRARY = (window.GAME_LIBRARY || []).slice();
 const LIB_BY_NAME = new Map(LIBRARY.map(g => [g.n, g]));
 let extraLoaded = false, extraLoading = false;
-function updatePoolPlaceholder() {
-  const ps = document.getElementById('poolSearch');
-  if (ps) ps.placeholder = `搜索全部 ${LIBRARY.length}${extraLoaded ? '' : '+'} 款游戏（IP 改编 / 女性向 / 冷门都在这）：星铁 / FGO / 鬼谷八荒…`;
-}
 /* 二次加载：完整库（冷门/更多单机等）在首次聚焦或输入搜索框时才加载 */
 function loadExtraLibrary() {
   if (extraLoaded || extraLoading) return;
@@ -35,25 +31,25 @@ function loadExtraLibrary() {
     for (const g of (window.GAME_EXTRA || [])) {
       if (!LIB_BY_NAME.has(g.n)) { LIBRARY.push(g); LIB_BY_NAME.set(g.n, g); }
     }
-    updatePoolPlaceholder();
     renderPool();
   };
   s.onerror = () => { extraLoading = false; };
   document.head.appendChild(s);
 }
 const HOT_NAMES = [
-  '原神', '崩坏：星穹铁道', '崩坏3', '绝区零', '明日方舟', '明日方舟：终末地', '鸣潮', '重返未来：1999',
-  '蔚蓝档案', '战双帕弥什', '尘白禁区', '少女前线2：追放', '闪耀！优俊少女', '坎公骑冠剑', '幻塔', '异环',
-  '二重螺旋', '胜利女神：新的希望', '初音未来：缤纷舞台', 'BanG Dream! 少女乐团派对',
-  '蛋仔派对', '元梦之星', '王者荣耀', '王者荣耀世界', '和平精英', '金铲铲之战', '英雄联盟手游', '三角洲行动',
-  '暗区突围', '永劫无间', '逆水寒', '火影忍者', '第五人格', '猫和老鼠', '光·遇', '我的世界', '元气骑士', '战魂铭人',
-  '重生细胞', '暖雪', '江南百景图', '无限暖暖', '恋与深空', '花亦山心之月', '哈利波特：魔法觉醒', '梦幻西游',
-  '开心消消乐', '洛克王国：世界', '白银之城', '燕云十六声', '炉石传说', '卡拉彼丘', 'DOTA2', '云顶之弈',
-  '黑神话：悟空', '艾尔登法环', '博德之门3', '赛博朋克2077', '荒野大镖客：救赎2', 'GTA5', 'CS2', '绝地求生',
-  '守望先锋2', 'Apex英雄', '双人成行', '星露谷物语', '文明6', '只狼', '漫威争锋', '猛兽派对', '鹅鸭杀',
-  '戴森球计划', '鬼谷八荒',
-  '以闪亮之名', '食物语', '绝对演绎', '偶像梦幻祭2', '超自然行动组', '无尽冬日', '三国：谋定天下',
-  '航海王：热血航线', '灌篮高手', '苏丹的游戏', '逃离鸭科夫', '光与影：33号远征队', '霍格沃茨之遗', '巫师3'
+  // —— 按小红书热度排行靠前（女性向 / 二游优先）
+  '原神', '恋与深空', '崩坏：星穹铁道', '光与夜之恋', '如鸢', '无限暖暖', '明日方舟', '火影忍者', '闪耀暖暖',
+  '初音未来：缤纷舞台', '未定事件簿', '世界之外', '阴阳师', '重返未来：1999', '绝区零', '以闪亮之名',
+  '时空中的绘旅人', '恋与制作人', '鸣潮', '偶像梦幻祭2', '明日方舟：终末地', '奇迹暖暖', '小花仙', '无期迷途',
+  '忘川风华录', '刀剑乱舞', '夜幕之下', 'Fate/Grand Order', '异环', '崩坏3', '食物语', '物华弥新',
+  '战双帕弥什', '白荆回廊',
+  // —— 大众竞技 / 热门
+  '王者荣耀', '和平精英', '蛋仔派对', '元梦之星', '金铲铲之战', '英雄联盟手游', '三角洲行动', '暗区突围', '永劫无间',
+  '逆水寒', '第五人格', '猫和老鼠', '光·遇', '我的世界', '元气骑士', '战魂铭人', '重生细胞', '暖雪', '江南百景图',
+  '绝对演绎', '超自然行动组', '无尽冬日', '三国：谋定天下', '航海王：热血航线', '灌篮高手',
+  '卡拉彼丘', 'DOTA2', '云顶之弈', '黑神话：悟空', '艾尔登法环', '博德之门3', '赛博朋克2077', '荒野大镖客：救赎2',
+  'GTA5', 'CS2', '绝地求生', '守望先锋2', 'Apex英雄', '双人成行', '星露谷物语', '文明6', '只狼', '漫威争锋',
+  '猛兽派对', '鹅鸭杀', '戴森球计划', '鬼谷八荒', '苏丹的游戏', '逃离鸭科夫', '光与影：33号远征队', '霍格沃茨之遗', '巫师3'
 ];
 const HOT_SET = new Set(HOT_NAMES);
 
@@ -69,6 +65,7 @@ function defaultState() {
     headers: ['一直在玩', '浅尝辄止 / 已弃坑'],
     maxPerLine: 10,
     catFilter: 'all',
+    zoom: 100,
     recentPool: [],
     rows,
   };
@@ -203,7 +200,8 @@ function computeLayout(st) {
 
   for (let i = 0; i < rows.length; i++) {
     const top = rowTops[i];
-    ops.push({ type: 'label', text: rows[i].label || '', x: xLabel, cy: top + ICON / 2 });
+    const lw = Math.round(measure(rows[i].label || '', FONT_LABEL));
+    ops.push({ type: 'label', text: rows[i].label || '', x: xLabel, cy: top + ICON / 2, row: i, menuX: xLabel + lw + 16 });
     const sides = dual ? [['left', viewL[i], xL], ['right', viewR[i], xR]] : [['left', viewL[i], xL]];
     for (const [side, arr, secX] of sides) {
       arr.forEach((v, j) => {
@@ -264,7 +262,30 @@ function renderPreview() {
     } else if (op.type === 'label') {
       const d = mkDiv('p-label', { left: op.x + 'px', top: op.cy + 'px', fontSize: LABEL_SIZE + 'px', transform: 'translateY(-50%)' });
       d.textContent = op.text;
+      d.contentEditable = 'true';
+      d.spellcheck = false;
+      d.dataset.row = op.row;
+      d.title = '点一下可直接改这一行的名字';
+      d.addEventListener('input', () => {
+        const v = d.textContent.replace(/[\r\n]+/g, '').slice(0, 12);
+        if (state.rows[op.row]) state.rows[op.row].label = v;
+        const si = document.querySelector(`#rowList .rowlabel[data-i="${op.row}"]`);
+        if (si && si.value !== v) si.value = v;
+        saveDebounced();
+      });
+      d.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); d.blur(); } });
+      d.addEventListener('blur', () => { renderPreview(); });
+      d.addEventListener('click', e => e.stopPropagation());
       preview.appendChild(d);
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'row-more';
+      more.textContent = '⋯';
+      more.title = '行操作：改行名 / 上移 / 下移 / 加一行 / 删除';
+      more.style.left = op.menuX + 'px';
+      more.style.top = op.cy + 'px';
+      more.addEventListener('click', e => { e.stopPropagation(); openRowMenu(op.row, more); });
+      preview.appendChild(more);
     } else if (op.type === 'head') {
       const d = mkDiv('p-head ' + op.cls, { left: op.x + 'px', top: op.y + 'px', fontSize: HEAD_SIZE + 'px', color: op.color });
       d.textContent = op.text;
@@ -296,7 +317,8 @@ function renderPreview() {
 function fitStage(L) {
   const stage = $('#stage');
   const avail = Math.max(240, stage.clientWidth - 48);
-  scale = Math.min(1, avail / L.W);
+  const base = Math.min(1, avail / L.W);
+  scale = Math.max(0.05, base * ((state.zoom || 100) / 100));
   const z = $('#zoomer');
   z.style.width = Math.round(L.W * scale) + 'px';
   z.style.height = Math.round(L.H * scale) + 'px';
@@ -562,6 +584,63 @@ function moveItemToRow(fromRow, fromSide, fromOi, toRow, toSide) {
   toast(`已移到 ${state.rows[toRow].label || '该行'}${sideLabel(toSide)}`);
 }
 
+function moveRow(i, delta) {
+  const j = i + delta;
+  if (j < 0 || j >= state.rows.length) return;
+  [state.rows[i], state.rows[j]] = [state.rows[j], state.rows[i]];
+  buildRowList();
+  afterMutation();
+}
+function addRowAfter(i) {
+  const cur = ((state.rows[i] && state.rows[i].label) || '').trim();
+  const label = /^\d+$/.test(cur) ? String(+cur + 1) : '新行';
+  state.rows.splice(i + 1, 0, { label, left: [], right: [] });
+  buildRowList();
+  afterMutation();
+  toast(`已在下方添加「${label}」`);
+}
+function deleteRow(i) {
+  if (!state.rows[i]) return;
+  state.rows.splice(i, 1);
+  buildRowList();
+  afterMutation();
+}
+function openRowMenu(i, anchorEl) {
+  if (!state.rows[i]) return;
+  const menu = $('#tileMenu');
+  menu.innerHTML = '';
+  const ttl = mkDiv('mtitle');
+  ttl.textContent = `第 ${i + 1} 行 · ${state.rows[i].label || '未命名'}`;
+  menu.appendChild(ttl);
+  const mk = (label, fn, cls, disabled) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mi' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    if (disabled) b.disabled = true;
+    b.addEventListener('click', ev => { ev.stopPropagation(); hideTileMenu(); fn(); });
+    menu.appendChild(b);
+  };
+  mk('↑ 上移一行', () => moveRow(i, -1), '', i <= 0);
+  mk('↓ 下移一行', () => moveRow(i, +1), '', i >= state.rows.length - 1);
+  mk('＋ 在下方添加一行', () => addRowAfter(i));
+  mk('✎ 改行名', () => {
+    const lab = document.querySelector(`#preview .p-label[data-row="${i}"]`);
+    if (lab) {
+      lab.focus();
+      try {
+        const r = document.createRange();
+        r.selectNodeContents(lab);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+      } catch (e) { /* ignore */ }
+    }
+  });
+  mk('删除这一行', () => deleteRow(i), 'danger');
+  placeMenu(anchorEl, 170, 240);
+}
+
 /* 游戏池图标点击 → 选择年份的菜单 */
 let poolPickSide = 'left';
 function openPoolMenu(item, anchorEl) {
@@ -801,6 +880,7 @@ function normalizeState(s) {
     headers,
     maxPerLine: (mpl >= 3 && mpl <= 30) ? mpl : d.maxPerLine,
     catFilter: ['all', '二游', '竞技', '单机'].includes(s.catFilter) ? s.catFilter : 'all',
+    zoom: (parseInt(s.zoom, 10) >= 40 && parseInt(s.zoom, 10) <= 140) ? parseInt(s.zoom, 10) : d.zoom,
     recentPool,
     rows: rows.length ? rows : d.rows,
   };
@@ -973,6 +1053,8 @@ function syncControls() {
   $('#inpHdrR').value = state.headers[1];
   $('#inpMaxPerLine').value = state.maxPerLine || 10;
   document.querySelectorAll('#poolCats button').forEach(b => b.classList.toggle('on', (b.dataset.cat || 'all') === (state.catFilter || 'all')));
+  const zr = $('#zoomRange');
+  if (zr) zr.value = state.zoom || 100;
 }
 
 const CAT_TITLES = { all: '个人游戏史', '二游': '二游赤史', '竞技': '竞技赤史', '单机': '单机赤史' };
@@ -1030,17 +1112,9 @@ function bind() {
     if (!b) return;
     const i = +b.dataset.i;
     const act = b.dataset.act;
-    if (act === 'del') {
-      state.rows.splice(i, 1);
-      buildRowList(); renderPreview(); saveDebounced();
-      return;
-    }
-    if (act === 'up' && i > 0) {
-      [state.rows[i - 1], state.rows[i]] = [state.rows[i], state.rows[i - 1]];
-    } else if (act === 'down' && i < state.rows.length - 1) {
-      [state.rows[i + 1], state.rows[i]] = [state.rows[i], state.rows[i + 1]];
-    } else { return; }
-    buildRowList(); renderPreview(); saveDebounced();
+    if (act === 'del') { deleteRow(i); return; }
+    if (act === 'up') moveRow(i, -1);
+    else if (act === 'down') moveRow(i, +1);
   });
   $('#btnAddRow').addEventListener('click', () => {
     state.rows.push({ label: nextRowLabel(), left: [], right: [] });
@@ -1074,6 +1148,7 @@ function bind() {
     indicator.hidden = true;
   });
   poolGrid.addEventListener('click', e => {
+    if (window.__suppressClick) return;
     const el = e.target.closest('.pool-item');
     if (!el) return;
     const g = LIB_BY_NAME.get(el.dataset.name);
@@ -1142,6 +1217,7 @@ function bind() {
 
   /* 画布：删除 / 菜单 */
   preview.addEventListener('click', e => {
+    if (window.__suppressClick) return;
     if (e.target.closest('.tile-del')) {
       const t = e.target.closest('.tile');
       removeItem(+t.dataset.row, t.dataset.side, +t.dataset.oi);
@@ -1203,17 +1279,114 @@ function bind() {
     if (!e.target.closest('#tileMenu')) hideTileMenu();
   });
 
+  /* 缩放滑条 */
+  $('#zoomRange').addEventListener('input', e => {
+    let v = parseInt(e.target.value, 10);
+    if (isNaN(v)) v = 100;
+    state.zoom = Math.max(40, Math.min(140, v));
+    if (layoutState) fitStage(layoutState);
+    saveDebounced();
+  });
+
+  /* 手机端设置抽屉 */
+  $('#btnSettings').addEventListener('click', () => document.body.classList.toggle('settings-open'));
+  $('#settingsMask').addEventListener('click', () => document.body.classList.remove('settings-open'));
+
+  /* 触屏长按拖拽（长按 0.38s 提起图标，拖到画布松手；普通滑动仍是翻页） */
+  let tDrag = null;
+  const activateT = (d) => {
+    d.active = true;
+    hideTileMenu();
+    const el = d.poolEl || d.tileEl;
+    const rect = el.getBoundingClientRect();
+    const ghost = document.createElement('div');
+    ghost.className = 'touch-ghost';
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    const img = el.querySelector('img');
+    if (img) { const g2 = document.createElement('img'); g2.src = img.src; ghost.appendChild(g2); }
+    ghost.style.left = (d.sx - rect.width / 2) + 'px';
+    ghost.style.top = (d.sy - rect.height - 16) + 'px';
+    document.body.appendChild(ghost);
+    d.ghost = ghost;
+    if (d.poolEl) {
+      const g = LIB_BY_NAME.get(d.poolEl.dataset.name);
+      d.kind = 'pool';
+      d.item = g ? { name: g.n, icon: g.i, y: g.y } : null;
+    } else {
+      d.kind = 'board';
+      const t = d.tileEl;
+      d.src = { kind: 'board', row: +t.dataset.row, side: t.dataset.side, di: +t.dataset.di, oi: +t.dataset.oi };
+    }
+    document.body.classList.add('touch-dragging');
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* ignore */ } }
+  };
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const poolEl = e.target.closest('#poolGrid .pool-item');
+    const tileEl = e.target.closest('#preview .tile');
+    if (!poolEl && !tileEl) return;
+    if (tDrag) clearTimeout(tDrag.timer);
+    tDrag = { poolEl, tileEl, sx: t.clientX, sy: t.clientY, active: false, timer: 0 };
+    tDrag.timer = setTimeout(() => { if (tDrag && !tDrag.active) activateT(tDrag); }, 380);
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!tDrag) return;
+    const t = e.touches[0];
+    if (!tDrag.active) {
+      if (Math.hypot(t.clientX - tDrag.sx, t.clientY - tDrag.sy) > 10) { clearTimeout(tDrag.timer); tDrag = null; }
+      return;
+    }
+    e.preventDefault();
+    if (tDrag.ghost) {
+      tDrag.ghost.style.left = (t.clientX - 42) + 'px';
+      tDrag.ghost.style.top = (t.clientY - 96) + 'px';
+    }
+    const pos = computeDrop({ clientX: t.clientX, clientY: t.clientY });
+    if (pos) showIndicator(pos); else indicator.hidden = true;
+  }, { passive: false });
+  const endTouchDrag = e => {
+    if (!tDrag) return;
+    clearTimeout(tDrag.timer);
+    const d = tDrag;
+    tDrag = null;
+    indicator.hidden = true;
+    document.body.classList.remove('touch-dragging');
+    if (!d.active) return;
+    if (d.ghost) d.ghost.remove();
+    window.__suppressClick = true;
+    setTimeout(() => { window.__suppressClick = false; }, 420);
+    const ct = (e.changedTouches && e.changedTouches[0]) || null;
+    if (!ct) return;
+    const pos = computeDrop({ clientX: ct.clientX, clientY: ct.clientY });
+    if (!pos) return;
+    if (d.kind === 'pool' && d.item) {
+      addPoolItemAt(d.item, pos.row, state.dual ? pos.side : 'left', pos.p);
+    } else if (d.kind === 'board' && d.src) {
+      if (layoutState.view[d.src.row] && layoutState.view[d.src.row][d.src.side] && layoutState.view[d.src.row][d.src.side][d.src.di]) {
+        applyDrop(d.src, pos);
+      }
+    }
+  };
+  document.addEventListener('touchend', endTouchDrag);
+  document.addEventListener('touchcancel', endTouchDrag);
+  document.addEventListener('contextmenu', e => {
+    if (e.target.closest('#poolGrid .pool-item, #preview .tile')) e.preventDefault();
+  });
+
   window.addEventListener('resize', () => { if (layoutState) fitStage(layoutState); });
   window.addEventListener('beforeunload', saveNow);
 }
 
 /* ================= 启动 ================= */
 function init() {
-  state = loadStored() || defaultState();
+  const stored = loadStored();
+  state = stored || defaultState();
+  if (!stored && isMobileLike()) state.zoom = 70;
   syncControls();
   buildRowList();
   bind();
-  updatePoolPlaceholder();
   if ((state.recentPool || []).some(n => !LIB_BY_NAME.has(n))) loadExtraLibrary();
   renderPreview();
   renderPool();

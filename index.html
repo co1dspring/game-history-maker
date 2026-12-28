@@ -18,21 +18,18 @@
   </div>
   <div class="acts">
     <span id="saveTip" class="savetip">草稿自动保存在本浏览器</span>
+    <button id="btnSettings" type="button" class="ghost mobileOnly" title="展开 / 收起设置">⚙ 设置</button>
     <button id="btnExport" class="primary"><span class="ico">↓</span>导出 PNG</button>
   </div>
 </header>
 
 <div id="workspace">
+  <div id="settingsMask" class="settings-mask"></div>
   <aside id="sidebar">
     <section>
       <h3>基础设置</h3>
       <label class="fld">标题
         <input id="inpTitle" maxlength="30" placeholder="个人游戏史">
-      </label>
-      <label class="chk"><input type="checkbox" id="chkNames"><span class="chk-t">图标下显示游戏名</span></label>
-      <label class="chk"><input type="checkbox" id="chkAuto"><span class="chk-t">自动对齐<em>连续年份同列 · 不留空</em></span></label>
-      <label class="fld">每行最多图标数（超出自动换到下一行）
-        <input id="inpMaxPerLine" type="number" min="4" max="24" step="1" value="10">
       </label>
       <div class="seg" id="modeSeg">
         <button type="button" data-mode="single">单栏</button>
@@ -42,6 +39,11 @@
         <label class="fld">左栏标题<input id="inpHdrL" maxlength="16"></label>
         <label class="fld">右栏标题<input id="inpHdrR" maxlength="16"></label>
       </div>
+      <label class="chk"><input type="checkbox" id="chkAuto"><span class="chk-t">自动对齐<em>连续年份同列 · 不留空</em></span></label>
+      <label class="chk"><input type="checkbox" id="chkNames"><span class="chk-t">图标下显示游戏名</span></label>
+      <label class="fld">每行最多图标数（超出自动换到下一行）
+        <input id="inpMaxPerLine" type="number" min="4" max="24" step="1" value="10">
+      </label>
     </section>
 
     <section>
@@ -79,6 +81,10 @@
   </aside>
 
   <div id="maincol">
+    <div id="zoomBox" class="zoombox" title="画布缩放（滑动调整，不响应双指缩放）">
+      <span class="zlab">缩放</span>
+      <input id="zoomRange" type="range" min="40" max="140" step="5" value="100">
+    </div>
     <main id="stage">
       <div id="zoomer">
         <div id="preview"></div>
@@ -87,7 +93,7 @@
       <div id="emptyHint">
         <div class="eh-ico">🕹️</div>
         <div class="eh-t">画布还是空的</div>
-        <div class="eh-d">从下方游戏池把图标拖到某一年上；<br>拖完池子里的图标还在，可以继续拖到别的年份。</div>
+        <div class="eh-d">从下方游戏池把图标拖到某一年上（手机端长按图标再拖）；<br>拖完池子里的图标还在，可以继续拖到别的年份。</div>
       </div>
     </main>
 
@@ -95,7 +101,7 @@
       <div class="pool-head">
         <div class="pool-searchwrap">
           <span class="psico">⌕</span>
-          <input id="poolSearch" autocomplete="off" placeholder="搜索全部游戏（IP 改编 / 女性向 / 冷门都在这）：星铁 / FGO / 鬼谷八荒…">
+          <input id="poolSearch" autocomplete="off" placeholder="搜索全部游戏">
         </div>
         <div id="poolCats" class="pool-cats" title="按类别筛选游戏池与搜索结果">
           <button type="button" data-cat="all" class="on">全部</button>
@@ -105,6 +111,7 @@
         </div>
         <div id="poolInfo" class="pool-info">热门游戏</div>
       </div>
+      <div id="poolTip" class="pool-tip">电脑上直接把图标拖到上面年份；手机端<b>长按</b>图标再拖到年份（普通滑动是翻页），或点一下图标直接选年份</div>
       <div id="poolGrid" class="pool-grid"></div>
     </section>
   </div>
