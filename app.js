@@ -93,6 +93,7 @@ function defaultState() {
     zoom: 100,
     poolFrac: 0.4,
     recentPool: [],
+    customIcons: [],
     rows,
   };
 }
@@ -542,6 +543,31 @@ function movePos(row, side, di, delta) {
 }
 
 /* ================= 游戏池（底部） ================= */
+/* 游戏池条目查找：先自定义图标，再内置库 */
+function lookupPoolItem(name) {
+  const c = (state.customIcons || []).find(x => x.name === name);
+  if (c) return { name: c.name, icon: c.icon, custom: true };
+  const g = LIB_BY_NAME.get(name);
+  return g ? { name: g.n, icon: g.i, y: g.y, ye: g.ye } : null;
+}
+/* 自定义导入的图标：放进游戏池「全部」最前面，与普通游戏一样拖拽 / 点选加入 */
+function addCustomToPool(name, icon) {
+  const nm = String(name || '').trim().slice(0, 24) || '自定义游戏';
+  if (!Array.isArray(state.customIcons)) state.customIcons = [];
+  state.customIcons = state.customIcons.filter(x => x.name !== nm);
+  state.customIcons.unshift({ name: nm, icon, custom: true });
+  state.customIcons = state.customIcons.slice(0, 60);
+  if (state.catFilter !== 'all') { state.catFilter = 'all'; syncControls(); }
+  const ps = $('#poolSearch');
+  if (ps && ps.value) { ps.value = ''; const clr = $('#poolClear'); if (clr) clr.hidden = true; }
+  document.body.classList.remove('settings-open');
+  renderPool();
+  saveDebounced();
+  toast(`已把「${nm}」放入下方游戏池，拖到年份或点图标选年份`);
+  const el = [...document.querySelectorAll('#poolGrid .pool-item')].find(b => b.dataset.name === nm);
+  if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ } }
+}
+
 function renderPool() {
   const grid = $('#poolGrid');
   const info = $('#poolInfo');
@@ -550,22 +576,25 @@ function renderPool() {
   const cat = state.catFilter || 'all';
   const inCat = (g) => cat === 'all' || (Array.isArray(g.c) && g.c.includes(cat));
   const catTag = cat === 'all' ? '' : ` · ${cat}`;
+  const customAll = (state.customIcons || []).map(c => ({ n: c.name, i: c.icon, custom: true }));
+  const customInCat = cat === 'all' ? customAll : [];
   let list;
   if (!q) {
     const recentAll = (state.recentPool || []).map(n => LIB_BY_NAME.get(n)).filter(Boolean);
     const recent = recentAll.filter(g => inCat(g));
-    const seen = new Set(recent.map(g => g.n));
+    const seen = new Set([...customInCat.map(g => g.n), ...recent.map(g => g.n)]);
     const order = cat === 'all' ? HOT_NAMES_ALL : HOT_NAMES;
     const hot = order.filter(n => !seen.has(n)).map(n => LIB_BY_NAME.get(n)).filter(g => g && inCat(g));
-    list = [...recent, ...hot];
-    info.textContent = `热门${catTag} ${hot.length} 款` + (recent.length ? ` + 最近搜过 ${recent.length} 款` : '') + ` · 拖到上面年份，或点图标选年份`;
+    list = [...customInCat, ...recent, ...hot];
+    info.textContent = `热门${catTag} ${hot.length} 款` + (recent.length ? ` + 最近搜过 ${recent.length} 款` : '') + (customInCat.length ? ` + 自定义 ${customInCat.length} 款` : '') + ` · 拖到上面年份，或点图标选年份`;
   } else {
     const tokens = q.split(/\s+/).filter(Boolean);
-    list = LIBRARY.filter(g => {
+    const matchCustom = (g) => tokens.every(t => g.n.toLowerCase().includes(t));
+    list = [...customInCat.filter(matchCustom), ...LIBRARY.filter(g => {
       if (!inCat(g)) return false;
       const hay = (g.n + ' ' + (g.a || '')).toLowerCase();
       return tokens.every(t => hay.includes(t));
-    });
+    })];
     info.textContent = `找到 ${list.length} 款${catTag} / 全库 ${LIBRARY.length} 款`;
   }
   grid.innerHTML = '';
@@ -587,7 +616,7 @@ function renderPool() {
     b.className = 'pool-item';
     b.draggable = true;
     b.dataset.name = g.n;
-    b.title = g.n + (g.y ? `（${g.ye && g.ye < g.y ? `${g.ye} 年海外服上线，国服 ${g.y} 年` : `${g.y} 年上线`}）` : '');
+    b.title = g.n + (g.custom ? '（自定义图标，无年份限制）' : (g.y ? `（${g.ye && g.ye < g.y ? `${g.ye} 年海外服上线，国服 ${g.y} 年` : `${g.y} 年上线`}）` : ''));
     const img = document.createElement('img');
     img.src = g.i; img.alt = ''; img.draggable = false;
     const sp = document.createElement('span');
@@ -801,6 +830,7 @@ function openPoolMenu(item, anchorEl) {
       b.addEventListener('click', ev => {
         ev.stopPropagation();
         hideTileMenu();
+        document.body.classList.remove('settings-open');
         addPoolItemAt(item, i, state.dual ? poolPickSide : 'left', null);
       });
       menu.appendChild(b);
@@ -990,6 +1020,12 @@ function normalizeState(s) {
   const mpl = parseInt(s.maxPerLine, 10);
   const recentPool = Array.isArray(s.recentPool)
     ? [...new Set(s.recentPool.filter(n => typeof n === 'string'))].slice(0, 30) : [];
+  const seenCustom = new Set();
+  const customIcons = (Array.isArray(s.customIcons) ? s.customIcons : [])
+    .filter(g => g && typeof g.name === 'string' && g.name.trim() && typeof g.icon === 'string' && g.icon.startsWith('data:image/'))
+    .map(g => ({ name: g.name.trim().slice(0, 24), icon: g.icon, custom: true }))
+    .filter(g => { if (seenCustom.has(g.name)) return false; seenCustom.add(g.name); return true; })
+    .slice(0, 60);
   return {
     title: typeof s.title === 'string' ? s.title : d.title,
     author: typeof s.author === 'string' ? s.author : d.author,
@@ -1003,6 +1039,7 @@ function normalizeState(s) {
     zoom: (parseInt(s.zoom, 10) >= 40 && parseInt(s.zoom, 10) <= 140) ? parseInt(s.zoom, 10) : d.zoom,
     poolFrac: (typeof s.poolFrac === 'number' && s.poolFrac >= 0.2 && s.poolFrac <= 0.8) ? s.poolFrac : d.poolFrac,
     recentPool,
+    customIcons,
     rows: rows.length ? rows : d.rows,
   };
 }
@@ -1300,12 +1337,12 @@ function bind() {
   poolGrid.addEventListener('dragstart', e => {
     const el = e.target.closest('.pool-item');
     if (!el) return;
-    const g = LIB_BY_NAME.get(el.dataset.name);
+    const g = lookupPoolItem(el.dataset.name);
     if (!g) return;
-    dragSrc = { kind: 'pool', name: g.n, icon: g.i, y: g.y };
+    dragSrc = { kind: 'pool', name: g.name, icon: g.icon, y: g.y, custom: !!g.custom };
     el.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'copy';
-    try { e.dataTransfer.setData('text/plain', 'pool:' + g.n); } catch (err) { /* IE */ }
+    try { e.dataTransfer.setData('text/plain', 'pool:' + g.name); } catch (err) { /* IE */ }
     hideTileMenu();
   });
   poolGrid.addEventListener('dragend', e => {
@@ -1318,9 +1355,9 @@ function bind() {
     if (window.__suppressClick) return;
     const el = e.target.closest('.pool-item');
     if (!el) return;
-    const g = LIB_BY_NAME.get(el.dataset.name);
+    const g = lookupPoolItem(el.dataset.name);
     if (!g) return;
-    openPoolMenu({ name: g.n, icon: g.i, y: g.y }, el);
+    openPoolMenu(g, el);
     e.stopPropagation();
   });
 
@@ -1332,10 +1369,10 @@ function bind() {
       const du = await fileToDataURL(f);
       const icon = await normalizeImage(du);
       const name = $('#inpCustomName').value.trim() || f.name.replace(/\.[^.]+$/, '') || '自定义游戏';
-      openPoolMenu({ name, icon, custom: true }, e.target.closest('label') || e.target);
+      addCustomToPool(name, icon);
       e.target.value = '';
     } catch (err) {
-      toast('图片读取失败');
+      toast(err && err.message === '图片加载失败' ? '这张图片无法解码，请换成 JPG / PNG 截图再试' : '图片读取失败，请重试');
     }
   });
   $('#btnUrlAdd').addEventListener('click', async () => {
@@ -1346,7 +1383,7 @@ function bind() {
       const du = await fetchAsDataURL(url);
       const icon = await normalizeImage(du);
       const name = $('#inpCustomName').value.trim() || '自定义游戏';
-      openPoolMenu({ name, icon, custom: true }, $('#btnUrlAdd'));
+      addCustomToPool(name, icon);
       $('#inpUrl').value = '';
     } catch (err) {
       toast('图片获取失败：可换图片链接，或直接上传本地图片');
@@ -1530,9 +1567,9 @@ function bind() {
     document.body.appendChild(ghost);
     d.ghost = ghost;
     if (d.poolEl) {
-      const g = LIB_BY_NAME.get(d.poolEl.dataset.name);
+      const g = lookupPoolItem(d.poolEl.dataset.name);
       d.kind = 'pool';
-      d.item = g ? { name: g.n, icon: g.i, y: g.y } : null;
+      d.item = g || null;
     } else {
       d.kind = 'board';
       const t = d.tileEl;
