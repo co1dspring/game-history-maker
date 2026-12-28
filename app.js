@@ -177,7 +177,7 @@ function computeLayout(st) {
 
   for (let i = 0; i < rows.length; i++) {
     const top = rowTops[i];
-    ops.push({ type: 'label', text: rows[i].label || '', x: xLabel, cy: top + rowBlocks[i] / 2 });
+    ops.push({ type: 'label', text: rows[i].label || '', x: xLabel, cy: top + ICON / 2 });
     const sides = dual ? [['left', viewL[i], xL], ['right', viewR[i], xR]] : [['left', viewL[i], xL]];
     for (const [side, arr, secX] of sides) {
       arr.forEach((v, j) => {
@@ -287,6 +287,19 @@ function yearBlocked(item, rowIdx) {
   if (y && ry && ry < y) return { y, ry };
   return null;
 }
+/* 同一行同一栏（左/右）内不允许同名游戏重复出现（跨栏允许） */
+function sameNameIn(rowIdx, side, name, exceptOi) {
+  const arr = (state.rows[rowIdx] && state.rows[rowIdx][side]) || [];
+  for (let i = 0; i < arr.length; i++) {
+    if (i === exceptOi) continue;
+    if (arr[i].name === name) return true;
+  }
+  return false;
+}
+function sideLabel(side) {
+  if (!state.dual) return '';
+  return side === 'left' ? ' · 左栏' : ' · 右栏';
+}
 
 function afterMutation() {
   renderPreview();
@@ -302,6 +315,10 @@ function addPoolItemAt(item, rowIdx, side, pos) {
   }
   const row = state.rows[rowIdx];
   if (!row) return false;
+  if (sameNameIn(rowIdx, side, item.name)) {
+    toast(`「${item.name}」已经在 ${row.label || '该行'}${sideLabel(side)} 里了，同一栏不能重复加`);
+    return false;
+  }
   const disp = (layoutState && layoutState.view[rowIdx] && layoutState.view[rowIdx][side]) || [];
   let insertAt;
   if (pos == null || pos >= disp.length) insertAt = row[side].length;
@@ -328,6 +345,11 @@ function removeItem(row, side, oi) {
 
 function moveSide(row, side, oi) {
   const other = side === 'left' ? 'right' : 'left';
+  const nm = state.rows[row][side][oi].name;
+  if (sameNameIn(row, other, nm)) {
+    toast(`「${nm}」已经在 ${state.rows[row].label || '该行'}${sideLabel(other)} 里了，不能重复`);
+    return;
+  }
   const item = state.rows[row][side].splice(oi, 1)[0];
   state.rows[row][other].push(item);
   afterMutation();
@@ -457,11 +479,12 @@ function openMoveMenu(item, fromRow, fromSide, fromOi, anchorEl) {
     state.rows.forEach((r, i) => {
       const blocked = yearBlocked(item, i);
       const isCur = (i === fromRow && pickSide === fromSide);
+      const dup = !isCur && sameNameIn(i, pickSide, item.name);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mi';
-      b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · 最早 ${blocked.y} 年上线，不可选` : (isCur ? ' · 当前' : ''));
-      if (blocked || isCur) b.disabled = true;
+      b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · 最早 ${blocked.y} 年上线，不可选` : (isCur ? ' · 当前' : (dup ? ' · 已有' : '')));
+      if (blocked || isCur || dup) b.disabled = true;
       b.addEventListener('click', ev => {
         ev.stopPropagation();
         hideTileMenu();
@@ -476,10 +499,15 @@ function openMoveMenu(item, fromRow, fromSide, fromOi, anchorEl) {
 
 function moveItemToRow(fromRow, fromSide, fromOi, toRow, toSide) {
   if (fromRow === toRow && fromSide === toSide) return;
+  const nm = state.rows[fromRow][fromSide][fromOi].name;
+  if (sameNameIn(toRow, toSide, nm)) {
+    toast(`「${nm}」已经在 ${state.rows[toRow].label || '目标行'}${sideLabel(toSide)} 里了，不能重复`);
+    return;
+  }
   const item = state.rows[fromRow][fromSide].splice(fromOi, 1)[0];
   state.rows[toRow][toSide].push(item);
   afterMutation();
-  toast(`已移到 ${state.rows[toRow].label || '该行'}${state.dual ? (toSide === 'left' ? ' · 左栏' : ' · 右栏') : ''}`);
+  toast(`已移到 ${state.rows[toRow].label || '该行'}${sideLabel(toSide)}`);
 }
 
 /* 游戏池图标点击 → 选择年份的菜单 */
@@ -506,15 +534,20 @@ function openPoolMenu(item, anchorEl) {
       });
       menu.appendChild(tabs);
     }
+    const curSide = state.dual ? poolPickSide : 'left';
     state.rows.forEach((r, i) => {
       const blocked = yearBlocked(item, i);
+      const dup = sameNameIn(i, curSide, item.name);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mi';
-      b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · 最早 ${blocked.y} 年上线，不可选` : '');
+      b.textContent = `${r.label || '（未命名）'}` + (blocked ? ` · 最早 ${blocked.y} 年上线，不可选` : (dup ? ' · 已添加' : ''));
       if (blocked) {
         b.disabled = true;
         b.title = `${item.name} ${blocked.y} 年才上线，不能加到 ${blocked.ry} 年`;
+      } else if (dup) {
+        b.disabled = true;
+        b.title = `${item.name} 已在该行${sideLabel(curSide)}`;
       }
       b.addEventListener('click', ev => {
         ev.stopPropagation();
@@ -576,7 +609,12 @@ function applyDrop(src, tgt) {
     toast(`「${movedItem.name}」最早 ${blocked.y} 年上线，不能移到 ${blocked.ry} 年`);
     return;
   }
-  if (src.row === tgt.row && src.side === tgt.side) {
+  const samePlace = src.row === tgt.row && src.side === tgt.side;
+  if (sameNameIn(tgt.row, tgt.side, movedItem.name, samePlace ? src.oi : undefined)) {
+    toast(`「${movedItem.name}」已经在 ${state.rows[tgt.row].label || '目标行'}${sideLabel(tgt.side)} 里了，不能重复`);
+    return;
+  }
+  if (samePlace) {
     const arr = layoutState.view[src.row][src.side].map(v => v.item);
     arr.splice(src.di, 1);
     let p = tgt.p;
@@ -686,10 +724,14 @@ function cleanItem(it) {
 function normalizeState(s) {
   const d = defaultState();
   if (!s || typeof s !== 'object') return null;
+  const dedupe = (arr) => {
+    const seen = new Set();
+    return arr.filter(it => { if (seen.has(it.name)) return false; seen.add(it.name); return true; });
+  };
   const rows = (Array.isArray(s.rows) ? s.rows : d.rows).map(r => ({
     label: String((r && r.label) ?? ''),
-    left: ((r && r.left) || []).filter(isItem).map(cleanItem),
-    right: ((r && r.right) || []).filter(isItem).map(cleanItem),
+    left: dedupe(((r && r.left) || []).filter(isItem).map(cleanItem)),
+    right: dedupe(((r && r.right) || []).filter(isItem).map(cleanItem)),
   }));
   const headers = [d.headers[0], d.headers[1]];
   if (Array.isArray(s.headers)) {
