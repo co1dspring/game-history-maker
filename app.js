@@ -25,7 +25,7 @@ function loadExtraLibrary() {
   if (extraLoaded || extraLoading) return;
   extraLoading = true;
   const s = document.createElement('script');
-  s.src = 'data/games-extra.js';
+  s.src = 'data/games-extra.js?v=20261228b';
   s.setAttribute('data-extra', '1');
   s.onload = () => {
     extraLoading = false; extraLoaded = true;
@@ -85,7 +85,7 @@ function defaultState() {
     author: '填表人：xxx',
     showAuthor: true,
     dual: false,
-    showNames: false,
+    showNames: true,
     autoAlign: true,
     headers: ['一直在玩', '浅尝辄止 / 已弃坑'],
     maxPerLine: 10,
