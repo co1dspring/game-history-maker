@@ -732,3 +732,41 @@ body.touch-dragging { overflow: hidden; }
   #pool { height: 44vh; }
   .pool-tip { padding-top: 2px; }
 }
+
+/* ---------- search clear button & compact pool head ---------- */
+#poolSearch { padding-right: 38px; }
+.pclear {
+  position: absolute;
+  right: 8px; top: 50%;
+  transform: translateY(-50%);
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: color-mix(in srgb, var(--site-muted) 22%, transparent);
+  color: var(--site-surface);
+  font-size: 12px;
+  line-height: 1;
+  padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+.pclear:hover { background: var(--site-accent); color: var(--site-on-accent); }
+.tip-mob { display: none; }
+.pool-head { padding: calc(8px * var(--site-space, 1)) calc(18px * var(--site-space, 1)) calc(5px * var(--site-space, 1)); }
+.pool-tip { padding-bottom: calc(5px * var(--site-space, 1)); }
+.pool-grid { padding-top: 0; }
+
+@media (max-width: 940px) {
+  .pool-head { flex-wrap: nowrap; padding: 8px 12px 5px; gap: 6px; }
+  .pool-searchwrap { flex: 1 1 auto; min-width: 0; }
+  .pool-cats { margin: 0; gap: 2px; padding: 2px; }
+  .pool-cats button { padding: 5px 8px; font-size: calc(12px * var(--site-type, 1)); }
+  .pool-info { display: none; }
+  .pool-tip { padding: 0 12px 5px; }
+  .tip-desk { display: none; }
+  .tip-mob { display: inline; }
+  #poolSearch { font-size: calc(13.5px * var(--site-type, 1)); padding: calc(8px * var(--site-space, 1)) 32px calc(8px * var(--site-space, 1)) 30px; }
+  .pool-searchwrap .psico { left: 10px; font-size: 15px; }
+  .pclear { right: 4px; width: 26px; height: 26px; }
+}

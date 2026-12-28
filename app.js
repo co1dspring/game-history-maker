@@ -51,7 +51,29 @@ const HOT_NAMES = [
   'GTA5', 'CS2', '绝地求生', '守望先锋2', 'Apex英雄', '双人成行', '星露谷物语', '文明6', '只狼', '漫威争锋',
   '猛兽派对', '鹅鸭杀', '戴森球计划', '鬼谷八荒', '苏丹的游戏', '逃离鸭科夫', '光与影：33号远征队', '霍格沃茨之遗', '巫师3'
 ];
-const HOT_SET = new Set(HOT_NAMES);
+/* 「全部」分类的热门池顺序：一般向二游 → 竞技 → 女性向 → 其他（分类页仍用上面的热度榜顺序） */
+const HOT_NAMES_ALL = [
+  // —— 一般向二游
+  '原神', '崩坏：星穹铁道', '明日方舟', '绝区零', '鸣潮', '明日方舟：终末地', '重返未来：1999', '阴阳师',
+  '初音未来：缤纷舞台', '火影忍者', '异环', '崩坏3', '无期迷途', '物华弥新', '战双帕弥什', '白荆回廊',
+  '幻塔', '蔚蓝档案', '少女前线2：追放', '坎公骑冠剑', '闪耀！优俊少女', '二重螺旋', '胜利女神：新的希望',
+  'BanG Dream! 少女乐团派对', '尘白禁区', '星塔旅人', '银与绯', '锚点降临', '交错战线', '千年之旅',
+  // —— 竞技
+  '王者荣耀', '和平精英', '三角洲行动', '暗区突围', '金铲铲之战', '英雄联盟手游', '云顶之弈', 'DOTA2',
+  'CS2', '无畏契约：源能行动', '永劫无间', '第五人格', '蛋仔派对', '元梦之星', '逆水寒', '猫和老鼠',
+  '卡拉彼丘', '决战！平安京', '哈利波特：魔法觉醒', '炉石传说', '绝地求生', '守望先锋2', 'Apex英雄',
+  '漫威争锋', '猛兽派对', '鹅鸭杀', '球球大作战', '香肠派对',
+  // —— 女性向
+  '恋与深空', '光与夜之恋', '如鸢', '无限暖暖', '闪耀暖暖', '未定事件簿', '世界之外', '以闪亮之名',
+  '时空中的绘旅人', '恋与制作人', '偶像梦幻祭2', '奇迹暖暖', '小花仙', '忘川风华录', '刀剑乱舞', '夜幕之下',
+  '食物语', '绝对演绎', '花亦山心之月',
+  // —— 其他（单机 / 休闲 / 其余热门）
+  '我的世界', '光·遇', '元气骑士', '战魂铭人', '重生细胞', '暖雪', '江南百景图', '超自然行动组', '无尽冬日',
+  '三国：谋定天下', '航海王：热血航线', '灌篮高手', '黑神话：悟空', '艾尔登法环', '博德之门3', '赛博朋克2077',
+  '荒野大镖客：救赎2', 'GTA5', '双人成行', '星露谷物语', '文明6', '只狼', '戴森球计划', '鬼谷八荒',
+  '苏丹的游戏', '逃离鸭科夫', '光与影：33号远征队', '霍格沃茨之遗', '巫师3'
+];
+const HOT_SET = new Set([...HOT_NAMES, ...HOT_NAMES_ALL]);
 
 /* ================= 状态 ================= */
 function defaultState() {
@@ -438,7 +460,8 @@ function renderPool() {
     const recentAll = (state.recentPool || []).map(n => LIB_BY_NAME.get(n)).filter(Boolean);
     const recent = recentAll.filter(g => inCat(g));
     const seen = new Set(recent.map(g => g.n));
-    const hot = HOT_NAMES.filter(n => !seen.has(n)).map(n => LIB_BY_NAME.get(n)).filter(g => g && inCat(g));
+    const order = cat === 'all' ? HOT_NAMES_ALL : HOT_NAMES;
+    const hot = order.filter(n => !seen.has(n)).map(n => LIB_BY_NAME.get(n)).filter(g => g && inCat(g));
     list = [...recent, ...hot];
     info.textContent = `热门${catTag} ${hot.length} 款` + (recent.length ? ` + 最近搜过 ${recent.length} 款` : '') + ` · 拖到上面年份，或点图标选年份`;
   } else {
@@ -1123,8 +1146,19 @@ function bind() {
   });
 
   /* 游戏池：搜索 & 拖拽 & 点击选年份 */
+  const poolClearBtn = $('#poolClear');
+  const syncPoolClear = () => { poolClearBtn.hidden = !$('#poolSearch').value; };
   $('#poolSearch').addEventListener('input', renderPool);
+  $('#poolSearch').addEventListener('input', syncPoolClear);
   $('#poolSearch').addEventListener('focus', loadExtraLibrary);
+  poolClearBtn.addEventListener('mousedown', e => e.preventDefault());
+  poolClearBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    $('#poolSearch').value = '';
+    syncPoolClear();
+    renderPool();
+    $('#poolSearch').focus();
+  });
   $('#poolCats').addEventListener('click', e => {
     const b = e.target.closest('button[data-cat]');
     if (!b) return;
