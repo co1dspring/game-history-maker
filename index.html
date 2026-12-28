@@ -27,7 +27,7 @@
     <section>
       <h3>基础设置</h3>
       <label class="fld">标题
-        <input id="inpTitle" maxlength="20" placeholder="个人游戏史">
+        <input id="inpTitle" maxlength="30" placeholder="个人游戏史">
       </label>
       <label class="chk"><input type="checkbox" id="chkNames"><span class="chk-t">图标下显示游戏名</span></label>
       <label class="chk"><input type="checkbox" id="chkAuto"><span class="chk-t">自动对齐<em>连续年份同列 · 不留空</em></span></label>
@@ -72,7 +72,7 @@
     </section>
 
     <p class="foot">
-      操作：把下方游戏池里的图标拖到上面某一行（拖完池子里的图标还在，可以接着拖到别的年份）；点池子里的图标也可以选择年份加入。画布内的图标可以继续拖动换行换位，点一下弹出菜单。<br>
+      操作：把下方游戏池里的图标拖到上面某一行（拖完池子里的图标还在，可以接着拖到别的年份）；点池子里的图标也可以选择年份加入。画布内图标可拖动/点菜单；点上方大标题可以直接改字；游戏池可按 二游 / 竞技 / 单机 筛选（女性向归二游，卡拉彼丘等可同时属于两类）。<br>
       导出 PNG：桌面 Chrome / Edge 会弹出「另存为」可自选保存位置；其他浏览器保存到默认下载目录（可在浏览器设置中开启“下载前询问保存位置”）。手机端：点下方游戏池里的图标选年份，点画布里的图标可移动 / 删除。
       <br>图标来自 App Store 与 Steam 公开信息，版权归各游戏厂商所有，仅供个人娱乐制作梗图。
     </p>
@@ -96,6 +96,12 @@
         <div class="pool-searchwrap">
           <span class="psico">⌕</span>
           <input id="poolSearch" autocomplete="off" placeholder="搜索全部游戏（IP 改编 / 女性向 / 冷门都在这）：星铁 / FGO / 鬼谷八荒…">
+        </div>
+        <div id="poolCats" class="pool-cats" title="按类别筛选游戏池与搜索结果">
+          <button type="button" data-cat="all" class="on">全部</button>
+          <button type="button" data-cat="二游">二游</button>
+          <button type="button" data-cat="竞技">竞技</button>
+          <button type="button" data-cat="单机">单机</button>
         </div>
         <div id="poolInfo" class="pool-info">热门游戏</div>
       </div>

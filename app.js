@@ -68,6 +68,7 @@ function defaultState() {
     autoAlign: true,
     headers: ['一直在玩', '浅尝辄止 / 已弃坑'],
     maxPerLine: 10,
+    catFilter: 'all',
     recentPool: [],
     rows,
   };
@@ -247,6 +248,18 @@ function renderPreview() {
     if (op.type === 'title') {
       const d = mkDiv('p-title', { left: op.x + 'px', top: op.y + 'px', fontSize: TITLE_SIZE + 'px' });
       d.textContent = op.text;
+      d.contentEditable = 'true';
+      d.spellcheck = false;
+      d.title = '点一下可以直接修改标题';
+      d.addEventListener('input', () => {
+        state.title = d.textContent.replace(/[\r\n]+/g, ' ').slice(0, 30);
+        const inp = $('#inpTitle');
+        if (inp && inp.value !== state.title) inp.value = state.title;
+        saveDebounced();
+      });
+      d.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); d.blur(); } });
+      d.addEventListener('blur', () => { renderPreview(); });
+      d.addEventListener('click', e => e.stopPropagation());
       preview.appendChild(d);
     } else if (op.type === 'label') {
       const d = mkDiv('p-label', { left: op.x + 'px', top: op.cy + 'px', fontSize: LABEL_SIZE + 'px', transform: 'translateY(-50%)' });
@@ -395,24 +408,37 @@ function renderPool() {
   const info = $('#poolInfo');
   const q = $('#poolSearch').value.trim().toLowerCase();
   if (q) loadExtraLibrary();
+  const cat = state.catFilter || 'all';
+  const inCat = (g) => cat === 'all' || (Array.isArray(g.c) && g.c.includes(cat));
+  const catTag = cat === 'all' ? '' : ` · ${cat}`;
   let list;
   if (!q) {
-    const recent = (state.recentPool || []).map(n => LIB_BY_NAME.get(n)).filter(Boolean);
+    const recentAll = (state.recentPool || []).map(n => LIB_BY_NAME.get(n)).filter(Boolean);
+    const recent = recentAll.filter(g => inCat(g));
     const seen = new Set(recent.map(g => g.n));
-    const hot = HOT_NAMES.filter(n => !seen.has(n)).map(n => LIB_BY_NAME.get(n)).filter(Boolean);
+    const hot = HOT_NAMES.filter(n => !seen.has(n)).map(n => LIB_BY_NAME.get(n)).filter(g => g && inCat(g));
     list = [...recent, ...hot];
-    info.textContent = `热门 ${hot.length} 款` + (recent.length ? ` + 最近搜过 ${recent.length} 款` : '') + ` · 拖到上面年份，或点图标选年份`;
+    info.textContent = `热门${catTag} ${hot.length} 款` + (recent.length ? ` + 最近搜过 ${recent.length} 款` : '') + ` · 拖到上面年份，或点图标选年份`;
   } else {
     const tokens = q.split(/\s+/).filter(Boolean);
     list = LIBRARY.filter(g => {
+      if (!inCat(g)) return false;
       const hay = (g.n + ' ' + (g.a || '')).toLowerCase();
       return tokens.every(t => hay.includes(t));
     });
-    info.textContent = `找到 ${list.length} 款 / 全库 ${LIBRARY.length} 款`;
+    info.textContent = `找到 ${list.length} 款${catTag} / 全库 ${LIBRARY.length} 款`;
   }
   grid.innerHTML = '';
   if (!list.length) {
-    grid.innerHTML = `<div class="resnote">没找到「${esc($('#poolSearch').value.trim())}」——可以到左侧「自定义导入 icon」上传图片或贴图片链接</div>`;
+    let msg;
+    if (q) {
+      msg = cat !== 'all'
+        ? `在「${cat}」分类下没找到「${esc($('#poolSearch').value.trim())}」，可以切到「全部」再搜`
+        : `没找到「${esc($('#poolSearch').value.trim())}」——可以到左侧「自定义导入 icon」上传图片或贴图片链接`;
+    } else {
+      msg = `「${cat}」分类下暂时没有游戏`;
+    }
+    grid.innerHTML = `<div class="resnote">${msg}</div>`;
     return;
   }
   for (const g of list) {
@@ -774,6 +800,7 @@ function normalizeState(s) {
     autoAlign: s.autoAlign !== false,
     headers,
     maxPerLine: (mpl >= 3 && mpl <= 30) ? mpl : d.maxPerLine,
+    catFilter: ['all', '二游', '竞技', '单机'].includes(s.catFilter) ? s.catFilter : 'all',
     recentPool,
     rows: rows.length ? rows : d.rows,
   };
@@ -811,8 +838,16 @@ function rrPath(ctx, x, y, w, h, r) {
 }
 
 /* 保存文件：桌面 Chromium 支持“另存为”自选路径；否则回退为浏览器默认下载 */
+function isMobileLike() {
+  try {
+    if (/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent)) return true;
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches) return true;
+  } catch (e) { /* ignore */ }
+  return false;
+}
+
 async function saveBlob(blob, fname) {
-  if (typeof window.showSaveFilePicker === 'function') {
+  if (!isMobileLike() && typeof window.showSaveFilePicker === 'function') {
     try {
       const handle = await window.showSaveFilePicker({
         suggestedName: fname,
@@ -937,6 +972,19 @@ function syncControls() {
   $('#inpHdrL').value = state.headers[0];
   $('#inpHdrR').value = state.headers[1];
   $('#inpMaxPerLine').value = state.maxPerLine || 10;
+  document.querySelectorAll('#poolCats button').forEach(b => b.classList.toggle('on', (b.dataset.cat || 'all') === (state.catFilter || 'all')));
+}
+
+const CAT_TITLES = { all: '个人游戏史', '二游': '二游赤史', '竞技': '竞技赤史', '单机': '单机赤史' };
+const AUTO_TITLES = new Set(Object.values(CAT_TITLES));
+function setCatFilter(cat) {
+  if (!Object.prototype.hasOwnProperty.call(CAT_TITLES, cat)) cat = 'all';
+  state.catFilter = cat;
+  if (AUTO_TITLES.has(state.title)) state.title = CAT_TITLES[cat];
+  syncControls();
+  renderPreview();
+  renderPool();
+  saveDebounced();
 }
 
 /* ================= 事件绑定 ================= */
@@ -1003,6 +1051,11 @@ function bind() {
   /* 游戏池：搜索 & 拖拽 & 点击选年份 */
   $('#poolSearch').addEventListener('input', renderPool);
   $('#poolSearch').addEventListener('focus', loadExtraLibrary);
+  $('#poolCats').addEventListener('click', e => {
+    const b = e.target.closest('button[data-cat]');
+    if (!b) return;
+    setCatFilter(b.dataset.cat || 'all');
+  });
   poolGrid.addEventListener('dragstart', e => {
     const el = e.target.closest('.pool-item');
     if (!el) return;
