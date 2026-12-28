@@ -16,8 +16,31 @@ const FONT_TITLE = `700 ${TITLE_SIZE}px ${FONT_STACK}`;
 const FONT_LABEL = `700 ${LABEL_SIZE}px ${FONT_STACK}`;
 const FONT_HEAD = `700 ${HEAD_SIZE}px ${FONT_STACK}`;
 const FONT_NAME = `600 ${NAME_SIZE}px ${FONT_STACK}`;
-const LIBRARY = window.GAME_LIBRARY || [];
+const LIBRARY = (window.GAME_LIBRARY || []).slice();
 const LIB_BY_NAME = new Map(LIBRARY.map(g => [g.n, g]));
+let extraLoaded = false, extraLoading = false;
+function updatePoolPlaceholder() {
+  const ps = document.getElementById('poolSearch');
+  if (ps) ps.placeholder = `搜索全部 ${LIBRARY.length}${extraLoaded ? '' : '+'} 款游戏（IP 改编 / 女性向 / 冷门都在这）：星铁 / FGO / 鬼谷八荒…`;
+}
+/* 二次加载：完整库（冷门/更多单机等）在首次聚焦或输入搜索框时才加载 */
+function loadExtraLibrary() {
+  if (extraLoaded || extraLoading) return;
+  extraLoading = true;
+  const s = document.createElement('script');
+  s.src = 'data/games-extra.js';
+  s.setAttribute('data-extra', '1');
+  s.onload = () => {
+    extraLoading = false; extraLoaded = true;
+    for (const g of (window.GAME_EXTRA || [])) {
+      if (!LIB_BY_NAME.has(g.n)) { LIBRARY.push(g); LIB_BY_NAME.set(g.n, g); }
+    }
+    updatePoolPlaceholder();
+    renderPool();
+  };
+  s.onerror = () => { extraLoading = false; };
+  document.head.appendChild(s);
+}
 const HOT_NAMES = [
   '原神', '崩坏：星穹铁道', '崩坏3', '绝区零', '明日方舟', '明日方舟：终末地', '鸣潮', '重返未来：1999',
   '蔚蓝档案', '战双帕弥什', '尘白禁区', '少女前线2：追放', '闪耀！优俊少女', '坎公骑冠剑', '幻塔', '异环',
@@ -28,7 +51,9 @@ const HOT_NAMES = [
   '开心消消乐', '洛克王国：世界', '白银之城', '燕云十六声', '炉石传说', '卡拉彼丘', 'DOTA2', '云顶之弈',
   '黑神话：悟空', '艾尔登法环', '博德之门3', '赛博朋克2077', '荒野大镖客：救赎2', 'GTA5', 'CS2', '绝地求生',
   '守望先锋2', 'Apex英雄', '双人成行', '星露谷物语', '文明6', '只狼', '漫威争锋', '猛兽派对', '鹅鸭杀',
-  '戴森球计划', '鬼谷八荒'
+  '戴森球计划', '鬼谷八荒',
+  '以闪亮之名', '食物语', '绝对演绎', '偶像梦幻祭2', '超自然行动组', '无尽冬日', '三国：谋定天下',
+  '航海王：热血航线', '灌篮高手', '苏丹的游戏', '逃离鸭科夫', '光与影：33号远征队', '霍格沃茨之遗', '巫师3'
 ];
 const HOT_SET = new Set(HOT_NAMES);
 
@@ -369,6 +394,7 @@ function renderPool() {
   const grid = $('#poolGrid');
   const info = $('#poolInfo');
   const q = $('#poolSearch').value.trim().toLowerCase();
+  if (q) loadExtraLibrary();
   let list;
   if (!q) {
     const recent = (state.recentPool || []).map(n => LIB_BY_NAME.get(n)).filter(Boolean);
@@ -740,7 +766,7 @@ function normalizeState(s) {
   }
   const mpl = parseInt(s.maxPerLine, 10);
   const recentPool = Array.isArray(s.recentPool)
-    ? s.recentPool.filter(n => typeof n === 'string' && LIB_BY_NAME.has(n)).slice(0, 30) : [];
+    ? [...new Set(s.recentPool.filter(n => typeof n === 'string'))].slice(0, 30) : [];
   return {
     title: typeof s.title === 'string' ? s.title : d.title,
     dual: !!s.dual,
@@ -976,6 +1002,7 @@ function bind() {
 
   /* 游戏池：搜索 & 拖拽 & 点击选年份 */
   $('#poolSearch').addEventListener('input', renderPool);
+  $('#poolSearch').addEventListener('focus', loadExtraLibrary);
   poolGrid.addEventListener('dragstart', e => {
     const el = e.target.closest('.pool-item');
     if (!el) return;
@@ -1133,6 +1160,8 @@ function init() {
   syncControls();
   buildRowList();
   bind();
+  updatePoolPlaceholder();
+  if ((state.recentPool || []).some(n => !LIB_BY_NAME.has(n))) loadExtraLibrary();
   renderPreview();
   renderPool();
 }
