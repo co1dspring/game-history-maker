@@ -25,7 +25,7 @@ function loadExtraLibrary() {
   if (extraLoaded || extraLoading) return;
   extraLoading = true;
   const s = document.createElement('script');
-  s.src = 'data/games-extra.js?v=20261228i';
+  s.src = 'data/games-extra.js?v=20261228j';
   s.setAttribute('data-extra', '1');
   s.onload = () => {
     extraLoading = false; extraLoaded = true;
@@ -1780,37 +1780,6 @@ function init() {
   if ((state.recentPool || []).some(n => !LIB_BY_NAME.has(n))) loadExtraLibrary();
   renderPreview();
   renderPool();
-  loadStats();
-}
-
-/* 访问统计：不蒜子 JSONP（强制 https）+ 自动重试；服务持续不可达则保持隐藏，不影响核心功能 */
-function loadStats() {
-  const chip = $('#statsChip');
-  if (!chip) return;
-  let attempt = 0;
-  const tryOnce = () => {
-    attempt++;
-    const cbName = '__bs_cb_' + Math.random().toString(36).slice(2);
-    let done = false;
-    let script = null, timer = 0;
-    const cleanup = () => { try { delete window[cbName]; } catch (e) { window[cbName] = undefined; } if (script) script.remove(); clearTimeout(timer); };
-    const retry = () => { if (attempt < 5) setTimeout(tryOnce, 900); };
-    window[cbName] = (d) => {
-      if (done) return; done = true; cleanup();
-      if (d && typeof d.site_pv === 'number' && typeof d.site_uv === 'number') {
-        const pv = $('#busuanzi_value_site_pv'), uv = $('#busuanzi_value_site_uv');
-        if (pv) pv.textContent = d.site_pv;
-        if (uv) uv.textContent = d.site_uv;
-        chip.hidden = false;
-      } else retry();
-    };
-    script = document.createElement('script');
-    script.src = 'https://busuanzi.ibruce.info/busuanzi?jsonpCallback=' + cbName;
-    script.onerror = () => { if (done) return; done = true; cleanup(); retry(); };
-    timer = setTimeout(() => { if (done) return; done = true; cleanup(); retry(); }, 6000);
-    document.head.appendChild(script);
-  };
-  tryOnce();
 }
 
 init();

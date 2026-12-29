@@ -965,21 +965,4 @@ body.touch-dragging { overflow: hidden; }
   .custom-open { height: 36px; }
 }
 
-/* ---------- 访问统计徽标（不蒜子，无后端；加载失败自动隐藏） ---------- */
-.stats-chip {
-  position: fixed; left: 12px; bottom: 12px; z-index: 40;
-  display: flex; align-items: center; gap: 7px;
-  padding: 6px 12px; border-radius: 999px;
-  background: color-mix(in srgb, var(--site-surface) 92%, transparent);
-  border: 1px solid var(--site-border);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, .14);
-  backdrop-filter: blur(6px);
-  font-size: calc(12px * var(--site-type, 1)); color: var(--site-muted);
-  pointer-events: none;
-}
-.stats-chip[hidden] { display: none; }
-.stats-chip b { color: var(--site-fg); font-weight: 700; font-variant-numeric: tabular-nums; }
-.sc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--site-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--site-accent) 22%, transparent); animation: sc-pulse 2s infinite; }
-@keyframes sc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-.sc-sep { opacity: .5; }
-@media (max-width: 940px) { .stats-chip { left: 10px; bottom: 10px; font-size: calc(11px * var(--site-type, 1)); padding: 5px 10px; } }
+ }
