@@ -25,7 +25,7 @@ function loadExtraLibrary() {
   if (extraLoaded || extraLoading) return;
   extraLoading = true;
   const s = document.createElement('script');
-  s.src = 'data/games-extra.js?v=20261228g';
+  s.src = 'data/games-extra.js?v=20261228h';
   s.setAttribute('data-extra', '1');
   s.onload = () => {
     extraLoading = false; extraLoaded = true;
@@ -1780,6 +1780,21 @@ function init() {
   if ((state.recentPool || []).some(n => !LIB_BY_NAME.has(n))) loadExtraLibrary();
   renderPreview();
   renderPool();
+  revealStats();
+}
+
+/* 不蒜子计数回填后显示徽标；服务不可达则保持隐藏（不影响核心功能） */
+function revealStats() {
+  const chip = $('#statsChip');
+  if (!chip) return;
+  let tries = 0;
+  const t = setInterval(() => {
+    const pv = $('#busuanzi_value_site_pv');
+    const uv = $('#busuanzi_value_site_uv');
+    const ok = pv && uv && /^\d[\d,]*$/.test(pv.textContent.trim()) && /^\d[\d,]*$/.test(uv.textContent.trim());
+    if (ok) { chip.hidden = false; clearInterval(t); }
+    else if (++tries > 60) clearInterval(t);
+  }, 500);
 }
 
 init();
